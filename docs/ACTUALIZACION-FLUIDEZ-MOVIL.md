@@ -1,3 +1,7 @@
+# Personas de un cliente en la app: gateway 1.0.55 (APK 1.0.160)
+
+Las personas de un cliente (cuenta del portal) entran a la app con su correo y contraseña del portal y solo ven Mantenimientos, Agenda y Equipos de su cliente. Desplegar primero las migraciones de los mantenimientos del cliente, luego el backend con estos cambios y esta pasarela. Ver [actualización 1.0.160](ACTUALIZACION-1.0.160.md).
+
 # Información, recursos y clasificación de trabajos del mantenimiento en la app: gateway 1.0.54 (APK 1.0.159)
 
 La app ve y edita la información general del mantenimiento (análisis de la falla, activos afectados), agrega productos, y elige tipo de trabajo, acción y motivo de intervención en cada trabajo. Desplegar primero las migraciones del 25-11 y sus seeders, luego el backend con estos cambios y esta pasarela. Ver [actualización 1.0.159](ACTUALIZACION-1.0.159.md).
