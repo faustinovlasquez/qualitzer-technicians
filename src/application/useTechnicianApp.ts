@@ -1026,6 +1026,8 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
       const day = preparationDay;
       await offlineController.assignments(weekRange(day), branchId, { signal: controller.signal });
       if (controller.signal.aborted || version !== sessionVersion.current || repository.current !== offlineController) return;
+      // Las cuentas de cliente no crean trabajos ni mantenimientos: el puente les niega esas opciones (no es un error).
+      if (isCustomerAccount(session.user)) return;
       await offlineController.creationOptions({ companyBranchId: branchId, search: "", page: 0 });
     })().catch((caught: unknown) => {
       if (controller.signal.aborted || (caught instanceof Error && caught.name === "AbortError")) return;
@@ -1090,7 +1092,8 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
     const version = sessionVersion.current;
     const action = beginAction();
     try {
-      await repo.creationOptions({ companyBranchId: current.branchId, search: "", page: 0 });
+      // Las cuentas de cliente no crean: sin opciones de creación (el puente se las niega).
+      if (!isCustomerAccount(current.user)) await repo.creationOptions({ companyBranchId: current.branchId, search: "", page: 0 });
       if (version !== sessionVersion.current || repository.current !== repo) return;
       await repo.prepareWeek(weekRange(state.current.range.startDate), current.branchId);
       if (version !== sessionVersion.current || repository.current !== repo) return;

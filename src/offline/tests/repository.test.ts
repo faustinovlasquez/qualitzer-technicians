@@ -615,6 +615,21 @@ test("prepare caches combined creation options, first comment page and date-inde
   assert.equal((await f.repository.groupFiles({ groupId: scope.groupId, companyBranchId: 1, startDate: "2026-09-12", endDate: "2026-09-12" }))[0]!.id, 3);
 });
 
+test("prepare skips creation options for customer accounts instead of failing the week", async () => {
+  const f = repositoryFixture(); const queries: CreationOptionsQuery[] = [];
+  f.remote.assignments = async () => assignmentsWithStep();
+  f.remote.creationOptions = async (query) => { queries.push(query); throw new ApiError(403, "CUSTOMER_ACCOUNT_FORBIDDEN", "No se pudo completar la operación (CUSTOMER_ACCOUNT_FORBIDDEN)."); };
+  f.remote.comments = async () => ({ data: [], totalRows: 0, totalPages: 0 });
+  f.remote.stepFiles = async () => [];
+  f.remote.groupFiles = async () => [];
+  await f.repository.prepareWeek({ startDate: "2026-09-07", endDate: "2026-09-13" }, 1);
+  assert.deepEqual(queries.map((query) => query.kind), [undefined], "after the refusal it does not ask for the other option lists");
+  assert.equal(f.repository.getSnapshot().authBlocked, false);
+  // Any other failure still stops the preparation.
+  f.remote.creationOptions = async () => { throw new ApiError(503, "UPSTREAM_UNAVAILABLE", "Unavailable"); };
+  await assert.rejects(f.repository.prepareWeek({ startDate: "2026-09-07", endDate: "2026-09-13" }, 1));
+});
+
 test("legacy range-specific file and comment cache keys migrate losslessly", async () => {
   const f = repositoryFixture(); f.connect(false);
   await updateState(f.store, "a", (state) => {

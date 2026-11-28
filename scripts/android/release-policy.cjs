@@ -10,8 +10,8 @@ const packageName = "com.qualitzer.field";
 const applicationName = "Qualitzer operaciones";
 const certificateSha256 = "06da359352b67f02805c065a4f7054fc863cc606221dfe054462f261da32b510";
 const previous = Object.freeze({
-  name: "qualitzer-tecnicos-1.0.159-android.apk", version: "1.0.159", versionCode: 160,
-  sha256: "1cdee218fcd75aef17b60a849fb4ff189434169d4b9061a8d8025559cface7aa",
+  name: "qualitzer-tecnicos-1.0.160-android.apk", version: "1.0.160", versionCode: 161,
+  sha256: "1645b92a8e447ff131acbbeee6e15ab83a28b18b441b208fe84f34cc8176c81e",
 });
 
 function releaseEndpoints(root, environment = process.env) {

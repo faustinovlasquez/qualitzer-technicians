@@ -845,10 +845,18 @@ export class OfflineTechnicianRepository implements TechnicianRepository, Offlin
     this.engine.setPreparing(true);
     try {
       const data = await this.assignments(range, branchId);
-      await this.creationOptions({ companyBranchId: branchId });
-      await this.creationOptions({ companyBranchId: branchId, kind: "equipment", page: 0 });
-      await this.creationOptions({ companyBranchId: branchId, kind: "specialties", page: 0 });
-      await this.creationOptions({ companyBranchId: branchId, kind: "systems", page: 0 }).catch(() => undefined);
+      // Opciones para crear: una cuenta de cliente no crea y el puente se las niega; eso no es un fallo de la semana.
+      const skipForCustomer = (caught: unknown): undefined => {
+        const code = (caught as { code?: unknown } | null)?.code;
+        if (code === "CUSTOMER_ACCOUNT_FORBIDDEN" || (caught instanceof Error && caught.message.includes("CUSTOMER_ACCOUNT_FORBIDDEN"))) return undefined;
+        throw caught;
+      };
+      const canCreate = await this.creationOptions({ companyBranchId: branchId }).then(() => true, (caught: unknown) => skipForCustomer(caught) ?? false);
+      if (canCreate) {
+        await this.creationOptions({ companyBranchId: branchId, kind: "equipment", page: 0 });
+        await this.creationOptions({ companyBranchId: branchId, kind: "specialties", page: 0 });
+        await this.creationOptions({ companyBranchId: branchId, kind: "systems", page: 0 }).catch(() => undefined);
+      }
       const works = data.groups.flatMap((group) => group.works.map((work) => ({ group, work }))).slice(0, OFFLINE_LIMITS.prepareWorks);
       const downloads: Array<{ attachment: Attachment; scope: OfflineScope; stepId?: string }> = [];
       let cursor = 0;
