@@ -22,6 +22,14 @@ export function assertBranch(user: User, branchId: number): void {
   }
 }
 
+/**
+ * Etapa 9 (revisión S26): rutas solo para el personal de la empresa (taller, creación, materiales). Una persona de un
+ * cliente usa la app solo para sus mantenimientos y equipos; aquí se corta antes de llegar a cachés o datos de la empresa.
+ */
+export function assertStaffAccount(user: Pick<User, "accountType">): void {
+  if (user.accountType === "CUSTOMER") throw new GatewayError(403, "CUSTOMER_ACCOUNT_FORBIDDEN");
+}
+
 export async function currentUser(upstream: Upstream, token: string): Promise<User> {
   return parseUpstream(userSchema, await upstream.request("/auth/me", { token }));
 }

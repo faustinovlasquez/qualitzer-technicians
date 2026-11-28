@@ -51,6 +51,7 @@ export const cachedAssignmentsSchema: z.ZodType<Assignments> = z.object({
     startedAt: nullableText.optional(), finalizedAt: nullableText.optional(), durationMinutes: z.number().nullable().optional(), finalizationNote: nullableText.optional(), damageType: nullableText.optional(),
     negotiationCorrelative: z.number().nullish(), workOrderNumber: z.number().nullish(), workOrderInternalNumber: z.number().nullish(), isWorkOrderInternal: z.boolean().nullish(),
     customerBranchName: nullableText.optional(), statusName: nullableText.optional(), statusColor: z.string().regex(/^#[0-9a-f]{6}$/i).nullish(),
+    savedCustomerId: z.number().nullish(),
   })),
 });
 export const cachedCommentsSchema = z.object({

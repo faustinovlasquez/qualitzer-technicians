@@ -156,6 +156,7 @@ export function StepEditor({ step, context, onPrevious, onNext, onFinish, notice
           <Text accessibilityRole="header" style={checklistStyles.questionHeading}>{title}</Text>
           {/* Muchas plantillas repiten el título como descripción: no se muestra dos veces. */}
           {description && description !== title ? <Text style={checklistStyles.questionDescription}>{description}</Text> : null}
+          {step.answeredByName ? <Text style={checklistStyles.questionDescription}>Respondido por {step.answeredByName}</Text> : null}
           <View style={checklistStyles.stepMeta}>
             {isChecklistStepProgressRelevant(step) ? <StepTag label="Respuesta obligatoria" color={tagColor("warning")} /> : null}
             {step.isFilesRequired ? <StepTag label="Evidencia obligatoria" color={tagColor("warning")} /> : null}

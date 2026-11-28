@@ -32,6 +32,8 @@ export interface ChecklistStep {
   responseValue: string;
   comment: string;
   executionStatus: "completed" | "partial" | "not_completed" | null;
+  /** Quién respondió el paso (etapa 2). */
+  answeredByName?: string | null;
   attachments: Attachment[];
 }
 export interface Checklist {
@@ -92,6 +94,8 @@ export interface AssignmentWork {
   componentName?: string | null;
   /** Clasificación del trabajo de mantenimiento (como en la web). */
   workTypeName?: string | null;
+  /** Quién terminó el trabajo (etapa 2): se muestra "Hecho por …". */
+  completedByName?: string | null;
   actionName?: string | null;
   interventionReasonName?: string | null;
   /** Colación planificada del trabajo (HH:mm); solo si hasBreakTime es true. */
@@ -131,6 +135,8 @@ export interface AssignmentGroup {
   /** Estado operativo de la OT como en la web (nombre y color #RRGGBB). */
   statusName?: string | null;
   statusColor?: string | null;
+  /** Cliente guardado del mantenimiento (solo para personas de un cliente; filtra por el cliente elegido). */
+  savedCustomerId?: number | null;
 }
 export interface Assignments {
   generatedAt: string;
@@ -161,7 +167,24 @@ export interface User {
   accessBranchs: Branch[];
   system: { name: string; timezone: string };
   tenant?: Tenant;
+  /** "CUSTOMER": persona de un cliente (entra con la cuenta del portal); solo Mantenimientos y Equipos. */
+  accountType?: "SYSTEM" | "CUSTOMER";
+  /** Clientes con los que trabaja una persona del cliente y su rol en cada uno. */
+  customerAccess?: CustomerAccess[];
 }
+export interface CustomerAccess { customerId: number; customerName: string; role: "ADMIN" | "OPERATOR"; }
+/** Equipo de la pantalla «Equipos» de una persona del cliente (etapa 9). */
+export interface CustomerEquipment {
+  equipmentId: number; label: string; identification: string | null; internalNumber: string | null;
+  typeName: string | null; manufacturerName: string | null; modelName: string | null;
+  /** ACTIVE: arrendado; SUSPENDED: suspendido; APPROVED: por entregar; FINISHED: devuelto. */
+  status: "ACTIVE" | "SUSPENDED" | "APPROVED" | "FINISHED";
+  reference: string | null; worksiteName: string | null; worksiteAddress: string | null; since: string | null; imageUrl: string | null;
+  measurementType: "hourmeter" | "odometer" | "both" | null;
+  lastReading: { hourmeter: number | null; odometer: number | null; date: string } | null;
+  implements: string[];
+}
+export interface CustomerEquipmentList { items: CustomerEquipment[]; }
 export interface LoginResult {
   token: string;
   username: string;
@@ -206,5 +229,9 @@ export interface StepAnswer {
   comment: string | null;
 }
 export interface LocalPhoto { id: string; uri: string; name: string; mimeType: string; size?: number; }
-export interface Session { token: string; user: User; branchId: number | null; mode: "live" | "demo"; tenant: Tenant; }
+export interface Session {
+  token: string; user: User; branchId: number | null; mode: "live" | "demo"; tenant: Tenant;
+  /** Persona de un cliente: cliente elegido para trabajar (etapa 9). */
+  customerId?: number | null;
+}
 export interface Health { ok: boolean; backendReachable: boolean; tenantOrigin?: string; tenant?: Tenant; }

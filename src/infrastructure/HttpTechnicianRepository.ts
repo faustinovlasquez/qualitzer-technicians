@@ -44,7 +44,7 @@ import { userSignatureInputSchema, userSignatureOptionsSchema, type UserSignatur
 import { ownAvatarInputSchema, ownProfileInputSchema, ownProfileSchema, type OwnAvatarInput, type OwnProfileInput } from "../domain/ownProfile";
 import { checklistAssignmentInputSchema, checklistAssignmentResultSchema, checklistCatalogPageSchema, checklistCatalogQuerySchema, type ChecklistCatalogQuery } from "../domain/checklistAssignment";
 import type { MaintenanceDeliveryContext, MaintenanceDeliveryInput } from "../domain/orderLifecycle";
-import type { Assignments, Attachment, CommentPage, DateRange, GroupScope, Health, LocalPhoto, LoginStartResult, StatusInput, StepAnswer, Tenant, User, WorkScope } from "../domain/models";
+import type { Assignments, Attachment, CommentPage, CustomerEquipmentList, DateRange, GroupScope, Health, LocalPhoto, LoginStartResult, StatusInput, StepAnswer, Tenant, User, WorkScope } from "../domain/models";
 import { ApiError, apiMessage, classifyTransportError } from "./errors";
 import { OfflineUnavailableError, type OfflineCommand, type OfflineDocumentMetadata } from "../domain/offline";
 import { receiptSchema } from "../offline/state";
@@ -230,6 +230,11 @@ export class HttpTechnicianRepository implements TechnicianRepository {
   }
   async workshopOrderRules(entryId: number, branchId: number) {
     return workshopOrderRulesSchema.parse(await this.request<unknown>(`/api/workshop/entries/${positiveCreationIdSchema.parse(entryId)}/order-rules?companyBranchId=${positiveCreationIdSchema.parse(branchId)}`));
+  }
+  /** Etapa 9: equipos del cliente elegido (persona de un cliente). */
+  async customerEquipment(customerId: number): Promise<CustomerEquipmentList> {
+    const data = await this.request<CustomerEquipmentList>(`/api/assignments/customer-equipment?customerId=${positiveCreationIdSchema.parse(customerId)}`);
+    return { items: Array.isArray(data?.items) ? data.items : [] };
   }
   async mobileAppConfig(branchId: number) {
     return mobileAppConfigSchema.parse(await this.request<unknown>(`/api/workshop/app-config?companyBranchId=${positiveCreationIdSchema.parse(branchId)}`));

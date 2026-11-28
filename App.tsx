@@ -58,6 +58,10 @@ import { deletionPort } from "./src/domain/deletion";
 import { clockOffsetMs } from "./src/offline/serverClock";
 import { WorkshopScreen } from "./src/workshop/WorkshopScreen";
 import { createDemoWorkshopPort } from "./src/workshop/demoWorkshop";
+import { useCustomerSelection } from "./src/application/useCustomerSelection";
+import { customerAccessList, customerName as customerNameOf, groupsForCustomer, isCustomerAccount } from "./src/domain/customerAccount";
+import { CustomerEquipmentScreen, CustomerPickerScreen, CustomerSwitcher } from "./src/screens/customer/CustomerScreens";
+import type { StatusInput } from "./src/domain/models";
 import { flushAppErrors, installAppErrorReporting, recordAppError, setAppErrorScreen } from "./src/diagnostics/errorReporter";
 import { recordNonFatal, setCrashContext, setCrashScreen } from "./src/diagnostics/nativeCrashReporter";
 
@@ -71,7 +75,11 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
   }
 }
 function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTechnicianApp>; allowAutomaticPin: boolean }) {
-  const locationTracking = useLocationTracking(app.session, app.gatewayUrl, app.offline, app.offlineVerifiedAt, app.locationPort, !app.restoring && !app.busy);
+  // Etapa 9: una persona de un cliente no comparte ubicación (solo ve Mantenimientos y Equipos).
+  const customerMode = isCustomerAccount(app.session?.user);
+  const customerSelection = useCustomerSelection(app.session?.user, app.storageKey);
+  const [customerEquipmentOpen, setCustomerEquipmentOpen] = useState(false);
+  const locationTracking = useLocationTracking(customerMode ? null : app.session, app.gatewayUrl, app.offline, app.offlineVerifiedAt, app.locationPort, !app.restoring && !app.busy);
   useEffect(() => app.bindLocationActions(locationTracking.capture), [app.bindLocationActions, locationTracking.capture]);
   // Reporte de errores: se capturan siempre y se envían al log de Qualitzer con sesión real verificada.
   useEffect(() => { installAppErrorReporting(); }, []);
@@ -108,7 +116,7 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
   const demoMode = app.session?.mode === "demo";
   const demoReceiptPort = useMemo(() => demoMode ? createDemoMaterialReceiptPort(app.session?.user.id ?? 0) : null, [demoMode, app.session?.token, app.session?.user.id]);
   const materialReceipts = useMaterialReceipts(demoReceiptPort ?? app.receiptPort, app.session?.user.id ?? 0, app.session?.branchId ?? 0,
-    app.storageKey, app.session?.token ?? "", (demoMode || app.session?.mode === "live" && app.liveVerified) && !security.blocked && !app.busy, security.isUnlocked);
+    app.storageKey, app.session?.token ?? "", (demoMode || app.session?.mode === "live" && app.liveVerified) && !customerMode && !security.blocked && !app.busy, security.isUnlocked);
   const pendingMaterials = pendingMaterialCount(materialReceipts.data);
   // Taller (naves e ingresos): se carga solo con la pestaña abierta.
   const demoWorkshopPort = useMemo(() => demoMode ? createDemoWorkshopPort() : null, [demoMode, app.session?.token]);
@@ -121,7 +129,7 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
   const workshopAllowed = isAppPermissionAllowed(appPermissions, "workshop");
   useEffect(() => { if (!workshopAllowed && app.tab === "workshop") app.setTab("today"); }, [workshopAllowed, app.tab]);
   // Equipo del trabajo: con sesión real verificada, conexión y el permiso «Asignar técnicos» de la sucursal.
-  const workTeamActions = app.session?.mode === "live" && app.liveVerified && isAppPermissionAllowed(appPermissions, "workTeam")
+  const workTeamActions = !customerMode && app.session?.mode === "live" && app.liveVerified && isAppPermissionAllowed(appPermissions, "workTeam")
     && (!app.offline || (app.offline.online && !app.offline.authBlocked)) ? app.workTeam : null;
   const brandingContext = companyBrandingContext(app);
   const companyBranding = useCompanyBranding(brandingContext.input, app.busy || security.blocked, allowAutomaticPin && brandingContext.automaticPinEligible && !security.blocked);
@@ -155,13 +163,22 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
     {app.challenge ? <TenantSelectionScreen challenge={app.challenge} busy={app.busy} error={app.error} onSelect={(tenant) => void app.selectTenant(tenant)} onCancel={app.cancelLoginChallenge} /> : null}
   </View>;
   const branchName = app.session.user.accessBranchs.find((branch) => branch.id === app.session?.branchId)?.name ?? "Sin sucursal activa";
+  if (customerMode && !customerSelection.ready) return <View style={styles.center}><ActivityIndicator size="large" color={palette.primary} /></View>;
+  if (customerMode && customerSelection.customerId === null) return <SafeAreaView style={styles.app}><CustomerPickerScreen tenant={app.session.tenant} name={app.session.user.name}
+    access={customerAccessList(app.session.user)} busy={app.busy} onSelect={customerSelection.choose} onLogout={() => { customerSelection.clear(); void app.logout(); }} /></SafeAreaView>;
   if (notificationSettings && app.tab === "profile") return <SafeAreaView style={styles.app} edges={["top", "left", "right"]}>
     <NotificationSettingsScreen notifications={app.notifications} onBack={() => { if (security.isUnlocked()) setNotificationSettings(false); }} />
   </SafeAreaView>;
   const unreadNotifications = app.notifications.state?.unreadCount ?? 0;
+  const viewData = customerMode && app.data ? { ...app.data, groups: groupsForCustomer(app.data.groups, customerSelection.customerId) } : app.data;
+  const offlineNow = Boolean(app.offline && (!app.offline.online || app.offline.authBlocked));
+  const deliveryNeedsConnection = (input: StatusInput): Promise<void> | null => customerMode && offlineNow && input.status === "delivered"
+    ? Promise.reject(new Error("Para entregar un trabajo necesitas conexión. Tus respuestas, fotos y el cronómetro sí se guardan sin conexión.")) : null;
+  const onStatus = (input: StatusInput): Promise<void> => deliveryNeedsConnection(input) ?? app.changeStatus(input);
+  const onWorkStatus: typeof app.onWorkStatus = (group, work, input) => deliveryNeedsConnection(input) ?? app.onWorkStatus(group, work, input);
   const workshopSearch = app.tab === "workshop" && !workshopDetail;
   const detailSearch = app.tab === "workshop" && workshopDetail && (workshopView === "entry" || workshopView === "order") ? workshopView : null;
-  const searchable = (app.tab === "today" || app.tab === "agenda" || workshopSearch || detailSearch !== null) && app.session.branchId !== null;
+  const searchable = (app.tab === "today" || app.tab === "agenda" || workshopSearch || detailSearch !== null) && app.session.branchId !== null && !(customerMode && customerEquipmentOpen);
   const headerQuery = workshopSearch ? workshopQuery : detailSearch ? detailQuery : searchQuery;
   const setHeaderQuery = workshopSearch ? setWorkshopQuery : detailSearch ? setDetailQuery : setSearchQuery;
   const searchCopy = detailSearch === "entry" ? { label: "Buscar en el ingreso", hint: "Busca trabajos y OTs del ingreso.", placeholder: "Buscar en el ingreso" }
@@ -215,14 +232,14 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
   const deliveryFromCard = app.selected?.initialAction === "deliver" && !app.selectedOrder && Boolean(app.canonicalDetailGroup && app.canonicalDetailWork && app.data);
   const workDetail = (deliveryOnly: boolean) => app.session && app.selected && app.canonicalDetailGroup && app.canonicalDetailWork && app.data ? <WorkDetailScreen
       deliveryOnly={deliveryOnly}
-      drivePort={app.session.mode === "live" ? fileDrivePort(app.receiptPort) : null}
-      threadPort={app.session.mode === "live" ? threadPort(app.receiptPort) : null}
-      deletionPort={app.session.mode === "live" && app.liveVerified ? deletionPort(app.receiptPort) : null}
+      drivePort={app.session.mode === "live" && !customerMode ? fileDrivePort(app.receiptPort) : null}
+      threadPort={app.session.mode === "live" && !customerMode ? threadPort(app.receiptPort) : null}
+      deletionPort={app.session.mode === "live" && app.liveVerified && !customerMode ? deletionPort(app.receiptPort) : null}
       onDeleted={() => { app.closeWork(); void app.refresh().catch(() => undefined); }}
       onDiscardOperation={app.offlineController?.discard ? (id: string) => app.offlineController!.discard!(id) : undefined}
       timezone={app.session.user.system.timezone}
       equipmentLocation={app.equipmentLocation}
-      workEditor={app.session.mode === "live" ? { ...app.workEditor, user: app.session.user } : undefined}
+      workEditor={app.session.mode === "live" && !customerMode ? { ...app.workEditor, user: app.session.user } : undefined}
       tenant={app.session.tenant}
       branchName={branchName}
       connectionStatus={connectionStatus}
@@ -240,15 +257,15 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
       showWorkTimer={app.data.technician.showWorkTimer !== false}
       onBack={app.closeWork}
       onHome={app.closeDetails}
-      onLocationHistory={() => setLocationHistoryKey(locationViewKey)}
+      onLocationHistory={customerMode ? undefined : () => setLocationHistoryKey(locationViewKey)}
       onRefresh={app.refresh}
-      onStatus={app.changeStatus}
+      onStatus={onStatus}
       onReopen={app.reopenWork}
       activityActions={{ load: app.loadActivities, create: app.createActivity, update: app.updateActivity, complete: app.completeActivity, remove: app.deleteActivity, files: app.loadActivityFiles, deleteFile: app.deleteActivityFile, upload: app.uploadActivityFiles }}
       onSaveStep={app.saveAnswer}
-      onLoadChecklistOptions={app.loadChecklistOptions}
-      onAttachChecklist={app.attachChecklist}
-      maintenancePauta={app.maintenancePauta}
+      onLoadChecklistOptions={customerMode ? undefined : app.loadChecklistOptions}
+      onAttachChecklist={customerMode ? undefined : app.attachChecklist}
+      maintenancePauta={customerMode ? undefined : app.maintenancePauta}
       onLoadFiles={app.loadFiles}
       onLoadStepFiles={app.loadStepFiles}
       onUpload={app.upload}
@@ -286,13 +303,13 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
     }
     return <WorkTeamProvider value={workTeamActions}><FadeIn key={`order:${app.orderGroup.id}`} style={styles.app}>
       <OrderDetailScreen
-        drivePort={app.session.mode === "live" ? fileDrivePort(app.receiptPort) : null}
-        deletionPort={app.session.mode === "live" && app.liveVerified ? deletionPort(app.receiptPort) : null}
+        drivePort={app.session.mode === "live" && !customerMode ? fileDrivePort(app.receiptPort) : null}
+        deletionPort={app.session.mode === "live" && app.liveVerified && !customerMode ? deletionPort(app.receiptPort) : null}
         onDeleted={() => { app.closeOrder(); void app.refresh().catch(() => undefined); }}
-        creation={app.session.mode === "live" ? { ...app.orderCreation, user: app.session.user } : undefined}
+        creation={app.session.mode === "live" && !customerMode ? { ...app.orderCreation, user: app.session.user } : undefined}
         group={app.orderGroup}
-        maintenanceResources={app.session.mode === "live" ? app.maintenanceResources : undefined}
-        maintenanceInfo={app.session.mode === "live" ? app.maintenanceInfo : undefined}
+        maintenanceResources={app.session.mode === "live" && !customerMode ? app.maintenanceResources : undefined}
+        maintenanceInfo={app.session.mode === "live" && !customerMode ? app.maintenanceInfo : undefined}
         tenant={app.session.tenant}
         branchName={branchName}
         connectionStatus={connectionStatus}
@@ -303,9 +320,9 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
         onDeliveryIntentConsumed={app.consumeOrderDeliveryIntent}
         onBack={app.closeOrder}
         onHome={app.homeFromDetails}
-        onLocationHistory={() => setLocationHistoryKey(locationViewKey)}
+        onLocationHistory={customerMode ? undefined : () => setLocationHistoryKey(locationViewKey)}
         onOpenWork={app.openWork}
-        onWorkStatus={app.onWorkStatus}
+        onWorkStatus={onWorkStatus}
         onRefresh={app.refresh}
         onLoadFiles={app.loadGroupFiles}
         onUploadFiles={app.uploadGroupFiles}
@@ -327,7 +344,16 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
     </FadeIn></WorkTeamProvider>;
   }
   const navigation: { id: "today" | "agenda" | "materials" | "workshop"; label: string; icon: IconName }[] = [{ id: "today", label: "Mi jornada", icon: "grid-outline" }, { id: "agenda", label: "Agenda", icon: "calendar-outline" }, { id: "materials", label: "Materiales", icon: "cube-outline" }, { id: "workshop", label: "Taller", icon: "construct-outline" }];
-  const visibleNavigation = navigation.filter((item) => item.id !== "workshop" || workshopAllowed);
+  const visibleNavigation = customerMode ? [] : navigation.filter((item) => item.id !== "workshop" || workshopAllowed);
+  const customerNavigation: { id: "maintenances" | "agenda" | "equipment"; label: string; icon: IconName }[] = [
+    { id: "maintenances", label: "Mantenimientos", icon: "construct-outline" }, { id: "agenda", label: "Agenda", icon: "calendar-outline" }, { id: "equipment", label: "Equipos", icon: "car-sport-outline" }];
+  const customerTabActive = (id: (typeof customerNavigation)[number]["id"]): boolean => id === "equipment" ? app.tab === "today" && customerEquipmentOpen
+    : id === "agenda" ? app.tab === "agenda" : app.tab === "today" && !customerEquipmentOpen;
+  const customerTab = (item: (typeof customerNavigation)[number]) => <Pressable key={item.id} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: customerTabActive(item.id), disabled: app.busy }}
+    disabled={app.busy} onPress={() => { setCustomerEquipmentOpen(item.id === "equipment"); app.setTab(item.id === "agenda" ? "agenda" : "today"); }} style={styles.navItem}>
+    <View style={[styles.navIcon, customerTabActive(item.id) && styles.navActive]}><Ionicons name={item.icon} size={20} color={customerTabActive(item.id) ? palette.primary : palette.textSecondary} /></View>
+    <Text style={[styles.navText, customerTabActive(item.id) && { color: palette.primary, fontWeight: "800" }]}>{item.label}</Text>
+  </Pressable>;
   const creatable = ([["work", "createWorks"], ["maintenance", "createMaintenances"], ["non_productive", "createNonProductive"]] as const)
     .filter(([, key]) => appPermissions[key]).map(([kind]) => kind);
   const navBusy = app.busy || materialReceipts.busy;
@@ -338,13 +364,14 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
     </View>
     <Text style={[styles.navText, app.tab === item.id && { color: palette.primary, fontWeight: "800" }]}>{item.label}</Text>
   </Pressable>;
-  const canCreate = Boolean(app.session.branchId && app.session.user.workerId && app.session.user.accessBranchs.some((branch) => branch.id === app.session?.branchId && branch.isEnabled !== false && branch.isDeleted !== true));
+  const canCreate = !customerMode && Boolean(app.session.branchId && app.session.user.workerId && app.session.user.accessBranchs.some((branch) => branch.id === app.session?.branchId && branch.isEnabled !== false && branch.isDeleted !== true));
   return <AppPermissionsProvider value={appPermissions}><WorkTeamProvider value={workTeamActions}><SafeAreaView style={styles.app} edges={["top", "left", "right", "bottom"]}>
     <View style={styles.top}>
       {app.tab !== "today" && !(app.tab === "workshop" && workshopDetail) ? <IconButton name="arrow-back-outline" label="Volver a la vista anterior" disabled={app.busy} onPress={app.backTab} /> : null}
-      <BranchSwitcher session={app.session} busy={app.busy} error={app.error} onSelect={(id) => void app.branch(id)}
+      {customerMode ? <CustomerSwitcher access={customerAccessList(app.session.user)} customerId={customerSelection.customerId} busy={app.busy}
+        onSelect={(id) => { customerSelection.choose(id); setCustomerEquipmentOpen(false); }} /> : <BranchSwitcher session={app.session} busy={app.busy} error={app.error} onSelect={(id) => void app.branch(id)}
         blockedReason={!app.offline ? null : !app.offline.online || app.offline.authBlocked ? "Necesitas conexión para cambiar de sucursal."
-          : app.offline.pending > 0 ? "Hay cambios sin sincronizar en esta sucursal. Sincronízalos antes de cambiar; no se borrará nada." : null} />
+          : app.offline.pending > 0 ? "Hay cambios sin sincronizar en esta sucursal. Sincronízalos antes de cambiar; no se borrará nada." : null} />}
       {searchable ? <View style={styles.headerSearch}>
         <Ionicons name="search-outline" size={18} color={palette.textMuted} />
         <TextInput accessibilityLabel={searchCopy.label} accessibilityHint={searchCopy.hint} placeholder={searchCopy.placeholder} placeholderTextColor={palette.textMuted}
@@ -385,25 +412,27 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
             assignments={{ data: app.data, range: app.range, openWork: app.openWork, refresh: () => { void app.refresh().catch(() => undefined); }, onWorkStatus: app.onWorkStatus, busy: app.busy, workerId: app.session.user.workerId,
               companyBranchId: app.session.branchId, offline: app.offlineController ? app.offline : undefined, loadWide: app.workshopAssignments, wideStatus: app.workshopWorkStatus }}
             creation={app.session.branchId && app.session.user.workerId ? { ...app.workshopCreation, user: app.session.user, tenant: app.session.tenant, companyBranchId: app.session.branchId,
-              initialDate: scheduleClock(app.session.user.system.timezone)?.day ?? app.range.startDate, mode: app.session.mode, storageKey: app.storageKey, offline: app.offlineController ? app.offline : undefined, busy: app.busy } : undefined} /> : app.tab === "profile" ? <>{app.noticeError ? <View style={styles.orderError}><Notice message={app.noticeError} tone="warning" onDismiss={app.dismissNoticeError} /></View> : null}<ProfileScreen session={app.session} profileAccess={app.profileAccess} locationTracking={locationTracking} signatureAccess={app.signatureAccess} onNotificationSettings={() => { if (security.isUnlocked() && !app.busy) setNotificationSettings(true); }} deviceSecurity={security} companyBranding={companyBranding} gatewayUrl={app.gatewayUrl} busy={app.busy} error={app.error} health={app.health} offline={app.offline} offlineVerifiedAt={app.offlineVerifiedAt} onOffline={app.openOffline} onBranch={(id) => void app.branch(id)} onLogout={() => void app.logout()} onCheck={() => void app.checkConnection()} onSectionChange={setProfileDetail} onEnableNotifications={app.notifications.client ? () => app.notifications.client!.retryEnable() : undefined} /></> : app.session.branchId === null ? <EmptyState title="Sin sucursal asignada" message="Tu usuario no tiene acceso a una sucursal habilitada. Solicita que lo configuren en Qualitzer." /> : <>
-        <ActiveTimersBanner timers={app.activeTimers ?? []} disabled={app.busy} compact={timerBannerCompact} onOpen={(timer) => app.openActiveTimer(timer)}
+              initialDate: scheduleClock(app.session.user.system.timezone)?.day ?? app.range.startDate, mode: app.session.mode, storageKey: app.storageKey, offline: app.offlineController ? app.offline : undefined, busy: app.busy } : undefined} /> : app.tab === "profile" ? <>{app.noticeError ? <View style={styles.orderError}><Notice message={app.noticeError} tone="warning" onDismiss={app.dismissNoticeError} /></View> : null}<ProfileScreen session={app.session} profileAccess={app.profileAccess} locationTracking={customerMode ? undefined : locationTracking} signatureAccess={app.signatureAccess} onNotificationSettings={() => { if (security.isUnlocked() && !app.busy) setNotificationSettings(true); }} deviceSecurity={security} companyBranding={companyBranding} gatewayUrl={app.gatewayUrl} busy={app.busy} error={app.error} health={app.health} offline={app.offline} offlineVerifiedAt={app.offlineVerifiedAt} onOffline={app.openOffline} onBranch={(id) => void app.branch(id)} onLogout={() => void app.logout()} onCheck={() => void app.checkConnection()} onSectionChange={setProfileDetail} onEnableNotifications={app.notifications.client ? () => app.notifications.client!.retryEnable() : undefined} /></> : app.session.branchId === null ? <EmptyState title="Sin sucursal asignada" message="Tu usuario no tiene acceso a una sucursal habilitada. Solicita que lo configuren en Qualitzer." />
+        : customerMode && customerEquipmentOpen && app.tab === "today" && customerSelection.customerId !== null ? <CustomerEquipmentScreen port={app.receiptPort as never}
+          customerId={customerSelection.customerId} customerName={customerNameOf(app.session.user, customerSelection.customerId)} online={!offlineNow} /> : <>
+        <ActiveTimersBanner timers={customerMode ? (app.activeTimers ?? []).filter((timer) => timer.groupType === "maintenance" && (viewData?.groups ?? []).some((group) => group.id === `maintenance-${timer.groupId}`)) : app.activeTimers ?? []} disabled={app.busy} compact={timerBannerCompact} onOpen={(timer) => app.openActiveTimer(timer)}
           onPause={(timer) => app.pauseActiveTimer(timer)} onPauseLocal={(timer) => app.pauseLoadedWork(timer.groupId, timer.workId)}
-          localTimers={snapshotActiveTimers(app.data, new Set((app.activeTimers ?? []).map((timer) => String(timer.workId))), Date.now())}
+          localTimers={snapshotActiveTimers(viewData, new Set((app.activeTimers ?? []).map((timer) => String(timer.workId))), Date.now())}
           onOpenLocal={(timer) => {
             const group = app.data?.groups.find((item) => item.id === timer.groupId);
             const work = group?.works.find((item) => item.id === timer.workId);
             if (group && work) app.openWork(group, work);
           }} />
-        <DashboardScreen query={searchQuery} onQueryChange={setSearchQuery} pendingDates={app.agendaPendingDates} data={app.data} user={app.session.user} range={app.range} focusDate={app.agendaFocusDate} onFocusDate={app.focusAgendaDay} loading={app.loading} busy={app.busy} error={app.error} offline={app.offlineController ? app.offline : undefined} companyBranchId={app.session.branchId} onRefresh={() => void app.refresh().catch(() => undefined)} onRangeChange={app.changeRange} onOpenGroup={app.openGroup} onOpenWork={app.openWork} onWorkStatus={app.onWorkStatus} view={app.tab} onScrolledChange={setTimerBannerCompact}
-          drivePort={app.session.mode === "live" && app.liveVerified ? fileDrivePort(app.receiptPort) : null} threadPort={app.session.mode === "live" && app.liveVerified ? threadPort(app.receiptPort) : null} />
+        <DashboardScreen query={searchQuery} onQueryChange={setSearchQuery} pendingDates={app.agendaPendingDates} data={viewData} user={app.session.user} range={app.range} focusDate={app.agendaFocusDate} onFocusDate={app.focusAgendaDay} loading={app.loading} busy={app.busy} error={app.error} offline={app.offlineController ? app.offline : undefined} companyBranchId={app.session.branchId} onRefresh={() => void app.refresh().catch(() => undefined)} onRangeChange={app.changeRange} onOpenGroup={app.openGroup} onOpenWork={app.openWork} onWorkStatus={onWorkStatus} view={app.tab} onScrolledChange={setTimerBannerCompact}
+          drivePort={app.session.mode === "live" && app.liveVerified && !customerMode ? fileDrivePort(app.receiptPort) : null} threadPort={app.session.mode === "live" && app.liveVerified && !customerMode ? threadPort(app.receiptPort) : null} />
       </>}
     </FadeIn>
     {/* Dentro del Taller (ingreso, OT, inspección…) se oculta el menú inferior: se vuelve con la flecha de cada pantalla. */}
     {app.tab === "workshop" && workshopDetail ? null : <View style={styles.nav}>
-      <View style={styles.navSide}>{visibleNavigation.slice(0, 2).map(navTab)}</View>
+      {customerMode ? <View style={styles.navSide}>{customerNavigation.map(customerTab)}</View> : <View style={styles.navSide}>{visibleNavigation.slice(0, 2).map(navTab)}</View>}
       {canCreate && (creatable.length > 0 || canCreateOrder) ? <View style={styles.navCreate}><CreationQuickMenu inline onCreate={app.openCreate} disabled={navBusy} allowed={creatable}
         onCreateOrder={canCreateOrder ? () => setQuickOrder(true) : undefined} /></View> : null}
-      <View style={styles.navSide}>{visibleNavigation.slice(2).map(navTab)}</View>
+      {customerMode ? null : <View style={styles.navSide}>{visibleNavigation.slice(2).map(navTab)}</View>}
     </View>}
     {quickOrder ? <QuickOrderCreator workshop={workshop} onClose={() => setQuickOrder(false)} onOpenOrder={(picked, orderId) => {
       workshopMemory.current = { key: `${app.storageKey}:${app.session?.branchId ?? 0}`, view: { kind: "order", ref: picked, orderId, entryCode: picked.entry.code } };

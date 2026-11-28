@@ -32,7 +32,7 @@ type BackendPath = "/auth/login" | "/auth/me" | "/auth/logout" | "/auth/forced_p
   "/operation_area_entries/move" | `/operation_area_entries/${number}/estimated-delivery-date` | "/master_commercial/get-all-status" | `/operation_area_entries/${number}/change-status` |
   "/auth/mobile/prepare" | "/auth/mobile/exchange" | "/companies/branding" | `/branches/${number}` |
   "/mobile-sync/commands" | "/mobile-sync/documents" | `/mobile-sync/receipts/${string}` |
-  "/technician-dashboard/assignments" | "/technician-dashboard/update-work-status" |
+  "/technician-dashboard/assignments" | "/technician-dashboard/customer-equipment" | "/technician-dashboard/update-work-status" |
   "/technician-dashboard/mobile-creations" | "/technician-dashboard/mobile-creations/options" |
   "/mobile-diagnostics/errors" |
   "/mobile-notifications/status" | "/mobile-notifications/active-timers" | "/mobile-notifications/device" | "/mobile-notifications/inbox" | "/mobile-notifications/test" |

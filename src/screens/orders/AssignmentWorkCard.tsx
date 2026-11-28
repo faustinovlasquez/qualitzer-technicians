@@ -270,7 +270,12 @@ function AssignmentWorkCardContent({ group, work, onOpenWork, onWorkStatus, busy
       accessibilityHint="Abre el detalle del trabajo."
       style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}
     >
-      <View style={styles.titleCopy}><Text numberOfLines={2} ellipsizeMode="tail" style={styles.title}>{title}</Text></View>
+      <View style={styles.titleCopy}>
+        <Text numberOfLines={2} ellipsizeMode="tail" style={styles.title}>{title}</Text>
+        {isFinished(work) && work.completedByName ? (
+          <Text numberOfLines={1} style={styles.doneBy}>Hecho por {work.completedByName} · Técnico</Text>
+        ) : null}
+      </View>
       <Ionicons name="chevron-forward-outline" size={21} color={palette.primary} accessible={false} />
     </Pressable>
     {summary ? <Description text={summary} /> : null}
@@ -323,6 +328,7 @@ const styles = StyleSheet.create({
   titleButton: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: radius.sm },
   titleCopy: { flex: 1, minWidth: 0 },
   title: { fontSize: 16, lineHeight: 22, fontWeight: "800", letterSpacing: 0, color: palette.heading, textTransform: "uppercase" },
+  doneBy: { marginTop: 2, fontSize: 12, lineHeight: 16, color: palette.textSecondary },
   description: { gap: 2, marginTop: -6 },
   descriptionText: { fontSize: 13, lineHeight: 18, color: palette.textSecondary },
   readMore: { fontSize: 12, lineHeight: 18, fontWeight: "700", color: palette.info },

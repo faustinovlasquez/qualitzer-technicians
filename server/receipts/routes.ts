@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { materialDispositionInputSchema, materialReceiptInputSchema, materialReceiptResultSchema, materialReceiptSchema, materialReceiptsSchema, materialReceiptStatusSchema,
   verifyMaterialDispositionResult, verifyMaterialReceiptResult } from "../../src/domain/materialReceipts";
-import { assertBranch, bearer, currentUser } from "../auth";
+import { assertBranch, assertStaffAccount, bearer, currentUser } from "../auth";
 import { emptySchema } from "../validation";
 import { GatewayError } from "../errors";
 import type { Upstream } from "../upstream";
@@ -17,6 +17,7 @@ export function createMaterialReceiptRouter(upstream: Upstream): Router {
     emptySchema.parse(req.body ?? {});
     const token = bearer(req);
     const user = await currentUser(upstream, token);
+    assertStaffAccount(user);
     assertBranch(user, query.companyBranchId);
     if (!user.workerId) throw new GatewayError(403, "WORKER_REQUIRED");
     // Sin status se mantiene la llamada original para backends que aún no conocen el historial.
@@ -33,6 +34,7 @@ export function createMaterialReceiptRouter(upstream: Upstream): Router {
     if (input.client !== "MOBILE") throw new GatewayError(400, "INVALID_INPUT");
     const token = bearer(req);
     const user = await currentUser(upstream, token);
+    assertStaffAccount(user);
     assertBranch(user, input.companyBranchId);
     if (!user.workerId) throw new GatewayError(403, "WORKER_REQUIRED");
     const result = materialReceiptResultSchema.safeParse(await upstream.request("/inventory_consumptions_v2/my-receipts/confirm", { token, method: "POST", json: input }));
@@ -48,6 +50,7 @@ export function createMaterialReceiptRouter(upstream: Upstream): Router {
     const input = materialDispositionInputSchema.parse({ ...body, id: z.coerce.number().int().positive().parse(req.params.id) });
     const token = bearer(req);
     const user = await currentUser(upstream, token);
+    assertStaffAccount(user);
     assertBranch(user, input.companyBranchId);
     if (!user.workerId) throw new GatewayError(403, "WORKER_REQUIRED");
     const result = materialReceiptSchema.safeParse(await upstream.request(`/inventory_consumptions_v2/my-receipts/${input.id}/dispositions`, { token, method: "POST",

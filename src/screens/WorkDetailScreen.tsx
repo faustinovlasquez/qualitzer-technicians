@@ -93,8 +93,9 @@ export interface WorkDetailScreenProps {
   onRefresh: () => Promise<void>;
   onStatus: (input: StatusInput) => Promise<void>;
   onSaveStep: (stepId: string, answer: StepAnswer) => Promise<void>;
-  onLoadChecklistOptions: (query: ChecklistCatalogQuery) => Promise<ChecklistCatalogPage>;
-  onAttachChecklist: (checklistId: number) => Promise<ChecklistAssignmentResult>;
+  /** Sin estas acciones (persona de un cliente) no se muestra «Asociar checklist». */
+  onLoadChecklistOptions?: (query: ChecklistCatalogQuery) => Promise<ChecklistCatalogPage>;
+  onAttachChecklist?: (checklistId: number) => Promise<ChecklistAssignmentResult>;
   /** Pauta del equipo (solo preventivos, con conexión). */
   maintenancePauta?: MaintenancePautaActions;
   onLoadFiles: () => Promise<Attachment[]>;
@@ -915,7 +916,7 @@ function WorkDetailContent(props: WorkDetailScreenProps) {
             if (latest?.status === "applied" && (marker === undefined || markerApplied)) return false;
             return registeredAnswerKey(answerOperations, step, marker) === answerKey(step, answer);
           }} pendingEvidenceCount={(id) => allPendingDocuments.filter((operation) => operation.stepId === id).length} onChange={draft.store.setAnswer} onDiscard={draft.store.discardAnswer} onSave={saveStep} renderStepFiles={renderStepFiles} onEvidence={(id) => { if (!running.current && !parentBusy.current) setTarget(id); }} stepFiles={tab === "checklist" && target !== undefined ? workspaceContent : null} stepFilesBack={stepFilesBack} onCloseStepFiles={() => setTarget(undefined)} notices={checklistNotices} catalogHeader={
-        <ChecklistAssociationPanel storageKey={storageKey} group={group} work={work} mode={mode} online={online} busy={locked} pendingLocalWork={localWork} readOnly={staleReadOnly || props.offline?.authBlocked} offlineReady={offlineReady} pending={checklistOperations} loadOptions={props.onLoadChecklistOptions} attach={props.onAttachChecklist} onAttached={async () => { await callbacks.current.onRefresh(); }} />
+        props.onLoadChecklistOptions && props.onAttachChecklist ? <ChecklistAssociationPanel storageKey={storageKey} group={group} work={work} mode={mode} online={online} busy={locked} pendingLocalWork={localWork} readOnly={staleReadOnly || props.offline?.authBlocked} offlineReady={offlineReady} pending={checklistOperations} loadOptions={props.onLoadChecklistOptions} attach={props.onAttachChecklist} onAttached={async () => { await callbacks.current.onRefresh(); }} /> : null
       } /></View> : null}
       {tab === "evidence" ? evidenceContent : tab === "checklist" ? null : tab === "comments" && chat ? <ChatThread key={`${group.id}:${work.id}`} embedded api={chat} title="Comentarios del trabajo" subtitle={codes.workCode ?? undefined} readOnly={disabled}
           draftKey={`${storageKey}:${group.id}:${work.id}`}

@@ -8,6 +8,7 @@ import type { Upstream } from "../upstream";
 import { resourceParamsSchema } from "../validation";
 import { ownedStep } from "./authorization";
 import { AssignmentService } from "./service";
+import { customerEquipmentSchema, parseUpstream } from "../contracts";
 import { registerWorkActions } from "./workActions";
 
 export interface UploadConcurrency { active: number; }
@@ -33,6 +34,13 @@ export function assignmentRouter(upstream: Upstream, uploadLimiter: RequestHandl
     // El teléfono envía la huella de su copia: si no cambió nada se responde solo eso, sin repetir la agenda completa.
     if (known !== undefined && REVISION_PATTERN.test(known) && known === revision) { res.json({ unchanged: true, revision }); return; }
     res.json({ ...data, revision });
+  });
+  // Etapa 9: «Equipos» de una persona del cliente (el servidor revisa que el cliente sea de su cuenta).
+  router.get("/customer-equipment", async (req, res) => {
+    const customerId = Number(req.query.customerId);
+    if (!Number.isSafeInteger(customerId) || customerId <= 0) throw new GatewayError(400, "CUSTOMER_REQUIRED");
+    const query = new URLSearchParams({ customerId: String(customerId) });
+    res.json(parseUpstream(customerEquipmentSchema, await upstream.request("/technician-dashboard/customer-equipment", { token: bearer(req), query })));
   });
   const base = "/:groupId/works/:workId";
   router.get(`${base}/files`, async (req, res) => { res.json(await service.files(req)); });

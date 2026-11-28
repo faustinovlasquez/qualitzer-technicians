@@ -19,7 +19,7 @@ export function createCreationRouter(upstream: Upstream): Router {
   router.get("/options", async (req, res) => {
     emptySchema.parse(req.body ?? {});
     const input = optionsQuery.parse(req.query);
-    const { token, user } = await mobileActor(upstream, req, input.companyBranchId);
+    const { token, user } = await mobileActor(upstream, req, input.companyBranchId, true);
     const query = new URLSearchParams({ companyBranchId: String(input.companyBranchId) });
     if (input.kind !== undefined) query.set("kind", input.kind);
     if (input.search !== undefined) query.set("search", input.search);
@@ -37,7 +37,7 @@ export function createCreationRouter(upstream: Upstream): Router {
   router.post("/", async (req, res) => {
     emptySchema.parse(req.query);
     const input = creationInputSchema.parse(req.body);
-    const { token } = await mobileActor(upstream, req, input.companyBranchId);
+    const { token } = await mobileActor(upstream, req, input.companyBranchId, true);
     // Permisos de la app de la sucursal: lo creado desde un ingreso del taller depende de los permisos del Taller.
     await assertAppPermission(upstream, token, input.companyBranchId,
       input.kind === "non_productive" ? "createNonProductive"

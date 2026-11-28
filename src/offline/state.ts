@@ -35,6 +35,9 @@ export const offlineUserSchema = z.object({
   role: z.object({ name: z.string(), isTechnician: z.boolean().optional() }),
   accessBranchs: z.array(z.object({ id: z.number(), name: z.string(), main: z.boolean(), isEnabled: z.boolean().optional(), isDeleted: z.boolean().optional() })),
   system: z.object({ name: z.string(), timezone: z.string() }), tenant: tenant.optional(),
+  // Etapa 9: persona de un cliente (se conserva al abrir sin conexión).
+  accountType: z.enum(["SYSTEM", "CUSTOMER"]).optional(),
+  customerAccess: z.array(z.object({ customerId: z.number(), customerName: z.string(), role: z.enum(["ADMIN", "OPERATOR"]) })).optional(),
 });
 const stateSchema = z.object({
   version: z.literal(1), revision: z.number().int().nonnegative(), operations: z.array(operation),

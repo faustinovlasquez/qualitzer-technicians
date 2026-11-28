@@ -1,3 +1,4 @@
+import { isCustomerAccount } from "../domain/customerAccount";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
@@ -613,6 +614,8 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
     }
     // Los avisos de materiales solo cambian de pestaña: se pueden abrir también desde Mi perfil.
     const materialNotice = payload.kind === "MATERIAL_RECEIPT_AVAILABLE" || payload.kind === "MATERIAL_RECEIPT_REMINDER";
+    // Etapa 9: una persona del cliente no usa Materiales; el aviso no la lleva ahí.
+    if (materialNotice && isCustomerAccount(state.current.session?.user)) return false;
     // Desde "Mi perfil" se abre el destino del aviso; solo se espera si hay una sección del perfil abierta (posibles cambios sin guardar).
     if (state.current.tab === "profile" && !materialNotice && profileEditing.current) {
       traceNotificationTap("app no navega: sección del perfil abierta");

@@ -1,3 +1,4 @@
+import { isCustomerAccount } from "../domain/customerAccount";
 import type { TechnicianRepository } from "../domain/TechnicianRepository";
 import type { MaintenanceResourcesPort } from "../domain/maintenanceResources";
 import { userSignaturesPort, type UserSignaturesPort } from "../domain/userSignatures";
@@ -729,6 +730,12 @@ export class OfflineTechnicianRepository implements TechnicianRepository, Offlin
     return { checklistId, alreadyAssigned: true };
   };
   status: TechnicianRepository["status"] = async (scope, input) => {
+    // Etapa 9 (revisión S26): una persona del cliente entrega con conexión, directo al servidor; su sincronización sin
+    // conexión no admite «completar» y la operación quedaría atascada en la cola.
+    if ((input.status === "completed" || input.status === "delivered") && isCustomerAccount(this.session.user)) {
+      await this.onlineOnly(() => this.remote.status(scope, input), scope);
+      return;
+    }
     if (input.status === "completed" || input.status === "delivered") {
       this.branch(scope.companyBranchId);
       const canonical = canonicalIntentionScopeSchema.parse(scope);

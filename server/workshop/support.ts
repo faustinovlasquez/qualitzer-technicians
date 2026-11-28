@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Request } from "express";
 import type { User } from "../../src/domain/models";
 import { ALL_APP_PERMISSIONS, APP_PERMISSION_LABELS, isAppPermissionAllowed, normalizeMobileAppConfig, type MobileAppConfig, type MobileAppPermission } from "../../src/domain/mobileAppConfig";
-import { assertBranch, bearer, currentUser } from "../auth";
+import { assertBranch, assertStaffAccount, bearer, currentUser } from "../auth";
 import { GatewayError } from "../errors";
 import type { Upstream } from "../upstream";
 
@@ -70,6 +70,7 @@ export async function assertAppPermission(upstream: Upstream, token: string, bra
 export async function workshopActor(upstream: Upstream, req: Request, branchId: number): Promise<WorkshopActor> {
   const token = bearer(req);
   const user = await currentUser(upstream, token);
+  assertStaffAccount(user);
   assertBranch(user, branchId);
   const permission = requiredPermission.get(req);
   if (permission) await assertAppPermission(upstream, token, branchId, permission);

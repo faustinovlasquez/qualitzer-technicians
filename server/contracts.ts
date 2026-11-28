@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { workedDatesAllowed } from "../src/domain/workExecution";
-import type { Assignments, Attachment, LoginResult, User } from "../src/domain/models";
+import type { Assignments, Attachment, CustomerEquipmentList, LoginResult, User } from "../src/domain/models";
 import { GatewayError } from "./errors";
 
 const text = z.string().nullish().transform((value) => value ?? "");
@@ -29,6 +29,7 @@ export const stepSchema = z.object({
   isCompleted: z.boolean().nullable().default(null), selectValue: text,
   optionsSelectValue: z.array(choice).default([]), responseValue: text, comment: text,
   executionStatus: z.enum(["completed", "partial", "not_completed"]).nullable().default(null),
+  answeredByName: nullableText.optional(),
   attachments: z.array(attachmentSchema).default([]),
 });
 const checklist = z.object({
@@ -58,6 +59,7 @@ const work = z.object({
   workedDates: z.array(z.string()).refine(workedDatesAllowed).optional(),
   systemName: nullableText.optional(), componentName: nullableText.optional(),
   workTypeName: nullableText.optional(), actionName: nullableText.optional(), interventionReasonName: nullableText.optional(),
+  completedByName: nullableText.optional(),
   hasBreakTime: z.boolean().optional(), breakStartTime: nullableText.optional(), breakEndTime: nullableText.optional(),
 });
 export const assignmentsSchema: z.ZodType<Assignments> = z.object({
@@ -74,6 +76,8 @@ export const assignmentsSchema: z.ZodType<Assignments> = z.object({
     negotiationCorrelative: number.nullable().optional(), workOrderNumber: number.nullable().optional(),
     workOrderInternalNumber: number.nullable().optional(), isWorkOrderInternal: z.boolean().nullable().optional(),
     customerBranchName: nullableText.optional(), statusName: nullableText.optional(),
+    // Etapa 9: cliente guardado del mantenimiento (solo llega a las cuentas del cliente, para filtrar por cliente).
+    savedCustomerId: id.nullish().transform((value) => value ?? null).optional(),
     // Solo un color #RRGGBB; cualquier otro valor se ignora.
     statusColor: z.string().nullish().transform((value) => value && /^#[0-9a-f]{6}$/i.test(value) ? value : null).optional(),
   })),
@@ -83,6 +87,23 @@ export const userSchema: z.ZodType<User> = z.object({
   avatarThumbnail: webLink.optional(), role: z.object({ name: text, isTechnician: z.boolean().optional() }),
   accessBranchs: z.array(z.object({ id, name: text, main: z.boolean().default(false), isEnabled: z.boolean().optional(), isDeleted: z.boolean().optional(), logoUrl: z.string().max(2048).nullish().catch(undefined) })),
   system: z.object({ name: text, timezone: text }),
+  // Etapa 9: persona de un cliente (cuenta del portal). Solo ve Mantenimientos y Equipos de sus clientes.
+  accountType: z.enum(["SYSTEM", "CUSTOMER"]).optional().catch(undefined),
+  customerAccess: z.array(z.object({ customerId: id, customerName: text, role: z.enum(["ADMIN", "OPERATOR"]) })).transform((list) => list.slice(0, 200)).optional().catch(undefined),
+});
+/** Etapa 9: «Equipos» de una persona del cliente (lista del portal del cliente elegido). */
+export const customerEquipmentSchema: z.ZodType<CustomerEquipmentList> = z.object({
+  items: z.array(z.object({
+    equipmentId: id, label: text, identification: nullableText.optional().transform((value) => value ?? null),
+    internalNumber: nullableText.optional().transform((value) => value ?? null), typeName: nullableText.optional().transform((value) => value ?? null),
+    manufacturerName: nullableText.optional().transform((value) => value ?? null), modelName: nullableText.optional().transform((value) => value ?? null),
+    status: z.enum(["ACTIVE", "SUSPENDED", "APPROVED", "FINISHED"]), reference: nullableText.optional().transform((value) => value ?? null),
+    worksiteName: nullableText.optional().transform((value) => value ?? null), worksiteAddress: nullableText.optional().transform((value) => value ?? null),
+    since: nullableText.optional().transform((value) => value ?? null), imageUrl: optionalLink.catch(null).transform((value) => value ?? null),
+    measurementType: z.enum(["hourmeter", "odometer", "both"]).nullable().catch(null),
+    lastReading: z.object({ hourmeter: number.nullable(), odometer: number.nullable(), date: z.string() }).nullable().catch(null),
+    implements: z.array(z.string().max(200)).max(50).catch([]),
+  })).max(500),
 });
 export const loginResultSchema: z.ZodType<LoginResult> = z.object({
   token: z.string().min(1), username: z.string(), email: z.string(), nextStep: z.enum(["DONE", "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED"]),
