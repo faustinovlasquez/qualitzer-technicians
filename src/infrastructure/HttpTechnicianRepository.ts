@@ -769,6 +769,16 @@ export class HttpTechnicianRepository implements TechnicianRepository {
     return `/api/assignments/${encodeURIComponent(scope.groupId)}/${action}?${new URLSearchParams({ startDate: scope.startDate, endDate: scope.endDate, companyBranchId: String(scope.companyBranchId) })}`;
   }
   orderDelivery(scope: GroupScope) { return this.request<MaintenanceDeliveryContext>(this.orderPath(scope, "maintenance-delivery")); }
+  async downloadOrderPdf(scope: GroupScope, name: string) {
+    const headers: Record<string, string> = {};
+    if (Platform.OS === "web") headers["X-Qualitzer-Session"] = "cookie";
+    else if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    if (this.tenant) headers["X-Qualitzer-Tenant"] = this.tenant.id;
+    const safeName = `${name.replace(/[^\w.-]+/g, "-").slice(0, 80) || "orden-de-trabajo"}.pdf`;
+    // Se carga solo al usarlo: el módulo para compartir archivos es nativo y no hace falta en el resto de la app.
+    const { saveAndSharePdf } = require("./zipDownload") as typeof import("./zipDownload");
+    await saveAndSharePdf(`${this.baseUrl}${this.orderPath(scope, "report.pdf")}`, headers, safeName);
+  }
   startOrder(scope: GroupScope) { return this.request<void>(this.orderPath(scope, "start"), "POST", {}); }
   deliverOrder(scope: GroupScope, input: MaintenanceDeliveryInput) { return this.request<void>(this.orderPath(scope, "deliver"), "POST", input); }
 }

@@ -146,7 +146,7 @@ test("order metadata is source-aware, canonical and sanitized without trusting m
     groupId: "maintenance-50", maintenanceId: 50, companyBranchId: 1, generatedAt: "2026-09-01T10:00:00.000Z",
     status: "pending", maintenanceType: "preventivo", finalizationNote: "Borrador guardado", damageType: "desgaste", durationMinutes: 70,
     startedAt: null, finalizedAt: null, incompleteChecklists: [], suggestedDurationMinutes: 0,
-    technicianDeliverySupported: true, technicianFaultTypeSupported: true, canTechnicianDeliver: true, totalWorks: 1, pendingWorkNames: ["Inspección"], pendingDeliveryChecklists: ["Inspección — Control"],
+    technicianDeliverySupported: true, technicianFaultTypeSupported: true, technicianClientSignatureSupported: true, canTechnicianDeliver: true, totalWorks: 1, pendingWorkNames: ["Inspección"], pendingDeliveryChecklists: ["Inspección — Control"],
     canStart: true, canDeliver: true, requiresClientSignature: false, faultTypes: ["operative", "wear", "undetermined"], maxSignatureBytes: MAX_SIGNATURE_BYTES,
     technician: { userId: 9, workerId: 42, name: "Técnico Prueba" },
     signatures: [{ id: 1, role: "technician", signedBy: 9, signedByName: "Autor real", signedAt: "2026-09-01T09:00:00.000Z", hasSignature: true }],
@@ -205,13 +205,21 @@ test("delivery from pending does not require completed children and maps only ex
   assert.deepEqual(writes(state.calls)[0]?.json, { ...input(), note: null, durationMinutes: null });
 });
 
-test("technical delivery forwards the fault type chosen by the technician but still rejects client fields", async (t) => {
+test("technical delivery forwards the fault type and the optional client signature only with the receiver name", async (t) => {
   const { request, state } = await harness(t);
+  const metadata = await request();
+  assert.equal(z.object({ technicianClientSignatureSupported: z.boolean() }).parse(metadata.data).technicianClientSignatureSupported, true);
   const result = await request(orderPath("/deliver"), { method: "POST", body: { note: "Revisión", durationMinutes: 35, faultType: "wear", technicianSignature: signature, acknowledgeDelivery: true } });
   assert.equal(result.response.status, 200);
   assert.deepEqual(writes(state.calls).map(call => call.json), [{ note: "Revisión", durationMinutes: 35, technicianSignature: signature, acknowledgeDelivery: true, faultType: "wear" }]);
   state.calls.length = 0;
-  assert.equal((await request(orderPath("/deliver"), { method: "POST", body: { note: null, durationMinutes: 35, faultType: "wear", receivedByName: "Cliente", technicianSignature: signature, acknowledgeDelivery: true } })).response.status, 400);
+  const signed = await request(orderPath("/deliver"), { method: "POST", body: { note: null, durationMinutes: 35, receivedByName: "  Ana Pérez ", clientSignature: signature, technicianSignature: signature, acknowledgeDelivery: true } });
+  assert.equal(signed.response.status, 200);
+  assert.deepEqual(writes(state.calls).map(call => call.json), [{ note: null, durationMinutes: 35, technicianSignature: signature, acknowledgeDelivery: true, receivedByName: "Ana Pérez", clientSignature: signature }]);
+  state.calls.length = 0;
+  for (const body of [{ receivedByName: "Cliente" }, { receivedByName: "   ", clientSignature: signature }, { clientSignature: signature }, { receivedByName: "Ana", clientSignature: "data:image/png;base64,%%%%" }]) {
+    assert.equal((await request(orderPath("/deliver"), { method: "POST", body: { note: null, durationMinutes: 35, technicianSignature: signature, acknowledgeDelivery: true, ...body } })).response.status, 400, JSON.stringify(body));
+  }
   assert.equal(writes(state.calls).length, 0);
 });
 
@@ -228,9 +236,12 @@ test("acknowledged technical delivery allows incomplete checklists and uses only
   assert.deepEqual(writes(state.calls).map(call => [call.path, Object.fromEntries(call.query), call.json]), [["/api/maintenances/50/technician-delivery", { companyBranchId: "1" }, { note: "Entrega con pendientes revisados", durationMinutes: 35, technicianSignature: signature, acknowledgeDelivery: true }]]);
   state.calls.length = 0;
   assert.equal((await request(orderPath("/deliver"), { method: "POST", body: { ...input(), acknowledgeDelivery: false } })).response.status, 400);
-  assert.equal((await request(orderPath("/deliver"), { method: "POST", body: { ...clientInput(), acknowledgeDelivery: true } })).response.status, 400);
   assert.equal((await request(orderPath("/deliver"), { method: "POST", body: { ...input(), technicianSignature: null, acknowledgeDelivery: true } })).response.status, 400);
   assert.equal(writes(state.calls).length, 0);
+  // La entrega técnica también lleva la firma opcional del cliente, por la misma ruta dedicada.
+  assert.equal((await request(orderPath("/deliver"), { method: "POST", body: { ...clientInput(), acknowledgeDelivery: true } })).response.status, 200);
+  assert.deepEqual(writes(state.calls).map(call => call.path), ["/api/maintenances/50/technician-delivery"]);
+  assert.equal((writes(state.calls)[0]?.json as { clientSignature?: string } | undefined)?.clientSignature, signature);
 });
 
 test("correctivo and detencion require failure type, receiver and client signature derived from backend type", async (t) => {

@@ -66,10 +66,17 @@ export function deliveryWarnings(group: AssignmentGroup, context?: MaintenanceDe
   return { pendingWorks, pendingChecklists, allWorksDelivered: (context?.totalWorks ?? works.length) > 0 && pendingWorks.length === 0 };
 }
 
-/** Entrega del técnico. Con un servidor que lo admite, incluye el tipo de falla elegido. */
-export function technicianDeliveryInput(draft: DeliveryDraft, technicianSignature: string, faultTypeSupported = false): MaintenanceDeliveryInput {
+/** Entrega del técnico. Con un servidor que lo admite, incluye el tipo de falla elegido y la firma opcional del cliente. */
+export function technicianDeliveryInput(draft: DeliveryDraft, technicianSignature: string, faultTypeSupported = false, clientSignature: string | null = null): MaintenanceDeliveryInput {
   const input = deliveryInput(draft, false, technicianSignature, null);
-  return { ...input, faultType: faultTypeSupported && (draft.faultType === "operative" || draft.faultType === "wear") ? draft.faultType : null, acknowledgeDelivery: true };
+  const receivedByName = draft.receivedByName.trim();
+  return { ...input, faultType: faultTypeSupported && (draft.faultType === "operative" || draft.faultType === "wear") ? draft.faultType : null, acknowledgeDelivery: true,
+    ...(clientSignature && receivedByName ? { receivedByName, clientSignature } : {}) };
+}
+
+/** Si el cliente firma (opcional), se piden juntos el nombre de quien recibe y su firma. */
+export function wantsClientSignature(draft: DeliveryDraft): boolean {
+  return draft.receivedByName.trim() !== "" || hasSignature(draft.clientStrokes);
 }
 
 export function initialDeliveryDraft(group: AssignmentGroup, context: MaintenanceDeliveryContext): DeliveryDraft {
@@ -87,7 +94,7 @@ export function initialDeliveryDraft(group: AssignmentGroup, context: Maintenanc
   };
 }
 
-export function deliveryDraftErrors(draft: DeliveryDraft, clientRequired: boolean, faultTypeRequired = false): DeliveryErrors {
+export function deliveryDraftErrors(draft: DeliveryDraft, clientRequired: boolean, faultTypeRequired = false, clientOptional = false): DeliveryErrors {
   const errors: DeliveryErrors = {};
   if (faultTypeRequired && draft.faultType !== "operative" && draft.faultType !== "wear") errors.faultType = "Selecciona el tipo de falla.";
   if (draft.note.length > DELIVERY_NOTE_LIMIT) errors.note = "Las observaciones admiten hasta 10.000 caracteres.";
@@ -100,6 +107,10 @@ export function deliveryDraftErrors(draft: DeliveryDraft, clientRequired: boolea
     if (draft.faultType !== "operative" && draft.faultType !== "wear") errors.faultType = "Selecciona falla operacional o desgaste.";
     if (!draft.receivedByName.trim() || draft.receivedByName.trim().length > DELIVERY_RECEIVER_LIMIT) errors.receivedByName = "Ingresa el nombre de quien recibe (máximo 200 caracteres).";
     if (!hasSignature(draft.clientStrokes)) errors.clientSignature = "Falta la firma de quien recibe.";
+  } else if (clientOptional && wantsClientSignature(draft)) {
+    const name = draft.receivedByName.trim();
+    if (!name || name.length > DELIVERY_RECEIVER_LIMIT) errors.receivedByName = "Ingresa el nombre de quien firma por el cliente (máximo 200 caracteres).";
+    if (!hasSignature(draft.clientStrokes)) errors.clientSignature = "Falta la firma del cliente: dibuja un trazo o borra el nombre si no va a firmar.";
   }
   return errors;
 }

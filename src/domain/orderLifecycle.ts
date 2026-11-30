@@ -29,6 +29,8 @@ export interface MaintenanceDeliveryContext {
   technicianDeliverySupported?: boolean;
   /** El servidor guarda el tipo de falla en la entrega técnica (gateway 1.0.38 o superior). */
   technicianFaultTypeSupported?: boolean;
+  /** El servidor guarda la firma opcional del cliente en la entrega técnica (gateway 1.0.56 o superior). */
+  technicianClientSignatureSupported?: boolean;
   pendingWorkNames?: string[];
   pendingDeliveryChecklists?: string[];
   totalWorks?: number;

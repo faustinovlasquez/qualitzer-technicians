@@ -2195,6 +2195,11 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
     uploadGroupFiles: (files: LocalPhoto[]) => performMutationGroup((repo, value) => repo.uploadGroupFiles(value, files), "FILE_UPLOADED"),
     deleteGroupFile: (fileId: string) => performMutationGroup((repo, value) => repo.deleteGroupFile(value, requireFileId(fileId)), "FILE_DELETED"),
     loadOrderDelivery: () => readGroup((repo, value) => repo.orderDelivery(value, true)),
+    /** Informe PDF de la OT (con conexión): se descarga y se abre el menú del sistema para verlo o enviarlo. */
+    downloadOrderPdf: (name: string) => readGroup(async (repo, value) => {
+      if (!repo.downloadOrderPdf) throw new Error("Esta versión no permite descargar el PDF.");
+      await repo.downloadOrderPdf(value, name);
+    }),
     startOrder: () => performMutation(groupScope(), (repo, value) => repo.startOrder(value), true, "ORDER_STARTED"),
     deliverOrder: (input: MaintenanceDeliveryInput) => performMutation(groupScope(), (repo, value) => repo.deliverOrder(value, input), true, "ORDER_DELIVERED"),
     report: (note: string) => mutation((repo, value) => repo.report(value, note), undefined, true, "REPORT_SAVED"),

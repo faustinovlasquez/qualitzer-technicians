@@ -11,7 +11,7 @@ import { Button, Field, SectionTitle } from "../../../ui/components";
 import { palette, radius } from "../../../ui/theme";
 import { Notice } from "../../workDetail/DetailUi";
 import { NumericSelectField } from "../../../ui/time/NumericSelectField";
-import { DELIVERY_NOTE_LIMIT, deliveryDraftErrors, technicianDeliveryInput, lifecycleError, type DeliveryDraft, type DeliveryErrors } from "./lifecycleRules";
+import { DELIVERY_NOTE_LIMIT, DELIVERY_RECEIVER_LIMIT, deliveryDraftErrors, technicianDeliveryInput, lifecycleError, wantsClientSignature, type DeliveryDraft, type DeliveryErrors } from "./lifecycleRules";
 import { styles } from "./lifecycleStyles";
 import { SignatureField } from "./SignatureField";
 import { hasSignature, requireSignaturePng, type SignaturePadHandle } from "./signatureGeometry";
@@ -55,6 +55,7 @@ function DeliveryCard({ icon, title, required = false, warning = false, children
 export function MaintenanceDeliveryDialog(props: MaintenanceDeliveryDialogProps) {
   const { draft, context, busy, unavailable, onChange } = props;
   const technicianPad = useRef<SignaturePadHandle>(null);
+  const clientPad = useRef<SignaturePadHandle>(null);
   const scroll = useRef<ScrollView>(null);
   const lease = useRef(false);
   const [drawing, setDrawing] = useState(false);
@@ -71,7 +72,9 @@ export function MaintenanceDeliveryDialog(props: MaintenanceDeliveryDialogProps)
   const securityRef = useRef(security); securityRef.current = security;
   useEffect(() => { active.current = true; return () => { active.current = false; selectionVersion.current += 1; }; }, []);
   const faultTypeSupported = context.technicianFaultTypeSupported === true;
-  const errors: DeliveryErrors = attempted ? deliveryDraftErrors(draft, false, faultTypeSupported) : {};
+  // Firma del cliente opcional: solo si el servidor la guarda en la entrega técnica.
+  const clientSupported = context.technicianClientSignatureSupported === true;
+  const errors: DeliveryErrors = attempted ? deliveryDraftErrors(draft, false, faultTypeSupported, clientSupported) : {};
   const locked = busy || preparing || signatureLoading;
   const blocked = locked || unavailable;
 
@@ -116,7 +119,7 @@ export function MaintenanceDeliveryDialog(props: MaintenanceDeliveryDialogProps)
   async function prepare(): Promise<void> {
     if (blocked || drawing || lease.current) return;
     setAttempted(true);
-    if (Object.keys(deliveryDraftErrors(draft, false, faultTypeSupported)).length > 0) {
+    if (Object.keys(deliveryDraftErrors(draft, false, faultTypeSupported, clientSupported)).length > 0) {
       scroll.current?.scrollTo({ y: 0, animated: true });
       return;
     }
@@ -126,8 +129,13 @@ export function MaintenanceDeliveryDialog(props: MaintenanceDeliveryDialogProps)
     try {
       if (!draft.technicianProfileSignature && !technicianPad.current) throw new Error("El área de firma no está disponible. Vuelve a abrir la entrega.");
       const technicianSignature = draft.technicianProfileSignature ? requireSignaturePng(draft.technicianProfileSignature.png) : await technicianPad.current!.capture();
+      let clientSignature: string | null = null;
+      if (clientSupported && wantsClientSignature(draft)) {
+        if (!clientPad.current) throw new Error("El área de firma del cliente no está disponible. Vuelve a abrir la entrega.");
+        clientSignature = await clientPad.current.capture();
+      }
       if (!active.current || !(securityRef.current?.isUnlocked() ?? true)) return;
-      await props.onSubmit(technicianDeliveryInput(draft, technicianSignature, faultTypeSupported));
+      await props.onSubmit(technicianDeliveryInput(draft, technicianSignature, faultTypeSupported, clientSignature));
     } catch (error) { setCaptureError(lifecycleError(error)); }
     finally { lease.current = false; setPreparing(false); }
   }
@@ -178,6 +186,11 @@ export function MaintenanceDeliveryDialog(props: MaintenanceDeliveryDialogProps)
               </View> : <SignatureField label="Firma del técnico" name={props.technicianName} strokes={draft.technicianStrokes} signatureRef={technicianPad} disabled={blocked} error={errors.technicianSignature} onChange={(technicianStrokes) => { selectionVersion.current += 1; update({ technicianStrokes, technicianProfileSignature: null }); }} onDrawingChange={setDrawing} />}
               {props.signatureAccess ? <Button title="Mis firmas: elegir, agregar o editar" icon="create-outline" variant="secondary" disabled={blocked || drawing || !props.signatureAccess.available} onPress={() => setManagingSignatures(true)} /> : null}
             </DeliveryCard>
+            {clientSupported ? <DeliveryCard icon="person-outline" title="Firma del cliente">
+              <Text style={cards.optionDetail}>Opcional. Si el cliente está presente, escribe su nombre y pídele que firme.</Text>
+              <Field label="Nombre de quien recibe" value={draft.receivedByName} onChangeText={(receivedByName) => update({ receivedByName })} maxLength={DELIVERY_RECEIVER_LIMIT} editable={!blocked} error={errors.receivedByName} placeholder="Nombre y apellido" autoCapitalize="words" />
+              <SignatureField label="Firma del cliente" name={draft.receivedByName.trim() || undefined} required={false} strokes={draft.clientStrokes} signatureRef={clientPad} disabled={blocked} error={errors.clientSignature} onChange={(clientStrokes) => update({ clientStrokes })} onDrawingChange={setDrawing} />
+            </DeliveryCard> : null}
             {/* Igual que en la web: parte con la duración guardada o la sugerida por los cronómetros, y el técnico la puede ajustar. */}
             <DeliveryCard icon="time-outline" title="Duración del mantenimiento">
               <View style={cards.durationRow}>

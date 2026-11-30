@@ -120,8 +120,20 @@ export class Upstream {
     return new URL(this.config.backendUrl).origin;
   }
 
-  /** Descarga un archivo del backend (por ejemplo, el .zip de fotos de una inspección), con tope de tamaño. */
-  async download(path: `/equipment_dispatches/inspections/photos/download/${number}`, token: string, maxBytes: number): Promise<{ bytes: Buffer; contentType: string }> {
+  /**
+   * Descarga un archivo del backend (el .zip de fotos de una inspección o el informe PDF de una OT), con tope de
+   * tamaño. Los mensajes por defecto son los del .zip de fotos.
+   */
+  async download(
+    path: `/equipment_dispatches/inspections/photos/download/${number}` | `/maintenances/${number}/pdf`,
+    token: string,
+    maxBytes: number,
+    messages: { notFound: string; tooLarge: string; fallbackType: string } = {
+      notFound: "La inspección todavía no tiene fotos para descargar.",
+      tooLarge: "El comprimido es demasiado grande para el teléfono. Descárgalo desde la web.",
+      fallbackType: "application/zip",
+    },
+  ): Promise<{ bytes: Buffer; contentType: string }> {
     const headers = new Headers({ Origin: this.config.tenantOrigin, "User-Agent": MOBILE_USER_AGENT, Authorization: token, "Cache-Control": "no-cache" });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 120_000);
@@ -131,14 +143,15 @@ export class Upstream {
       if (!response.ok) {
         await response.body?.cancel();
         if (response.status === 401) throw new GatewayError(401, "UNAUTHORIZED");
-        if (response.status === 404) throw new GatewayError(404, "RESOURCE_NOT_FOUND", "La inspección todavía no tiene fotos para descargar.");
+        if (response.status === 404) throw new GatewayError(404, "RESOURCE_NOT_FOUND", messages.notFound);
+        if (response.status === 403) throw new GatewayError(403, "FORBIDDEN");
         throw new GatewayError(502, "UPSTREAM_ERROR");
       }
       const declared = Number(response.headers.get("Content-Length") ?? "0");
-      if (declared > maxBytes) { await response.body?.cancel(); throw new GatewayError(413, "DOWNLOAD_TOO_LARGE", "El comprimido es demasiado grande para el teléfono. Descárgalo desde la web."); }
+      if (declared > maxBytes) { await response.body?.cancel(); throw new GatewayError(413, "DOWNLOAD_TOO_LARGE", messages.tooLarge); }
       const bytes = Buffer.from(await response.arrayBuffer());
-      if (bytes.length > maxBytes) throw new GatewayError(413, "DOWNLOAD_TOO_LARGE", "El comprimido es demasiado grande para el teléfono. Descárgalo desde la web.");
-      return { bytes, contentType: response.headers.get("Content-Type") ?? "application/zip" };
+      if (bytes.length > maxBytes) throw new GatewayError(413, "DOWNLOAD_TOO_LARGE", messages.tooLarge);
+      return { bytes, contentType: response.headers.get("Content-Type") ?? messages.fallbackType };
     } catch (error) {
       if (error instanceof GatewayError) throw error;
       throw new GatewayError(503, "UPSTREAM_UNAVAILABLE");

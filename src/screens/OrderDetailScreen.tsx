@@ -64,6 +64,8 @@ export interface OrderDetailScreenProps {
   technicianName: string;
   signatureAccess?: UserSignatureAccess;
   onLoadDelivery: () => Promise<MaintenanceDeliveryContext>;
+  /** Informe PDF de la OT (mantenimientos, con conexión). Para el cliente, el servidor entrega su versión. */
+  onDownloadPdf?: (name: string) => Promise<void>;
   onStart: () => Promise<void>;
   onDeliver: (input: MaintenanceDeliveryInput) => Promise<void>;
   storageKey: string;
@@ -80,7 +82,7 @@ export interface OrderDetailScreenProps {
 }
 
 type OrderTab = "works" | "info" | "materials" | "files";
-type OrderAction = "refresh" | "timer" | "status" | "upload" | "delete" | "start" | "deliver";
+type OrderAction = "refresh" | "timer" | "status" | "upload" | "delete" | "start" | "deliver" | "pdf";
 const tabs: { id: OrderTab; label: string; icon: IconName }[] = [
   { id: "works", label: "Trabajos", icon: "construct-outline" },
   { id: "info", label: "Información", icon: "information-circle-outline" },
@@ -175,6 +177,16 @@ function OrderDetailContent(props: OrderDetailScreenProps) {
     });
   }
 
+  // Informe PDF de la OT: solo mantenimientos ya en el servidor y con conexión.
+  const pdfAvailable = props.onDownloadPdf !== undefined && group.type === "internal_maintenance" && !localGroup && online && mode === "live";
+  function downloadPdf(): void {
+    const download = props.onDownloadPdf;
+    if (!download || actionRef.current !== null || busyRef.current || leaving.current) return;
+    void runOperation("pdf", () => download(workOrderCode ?? plainText(group.code))).catch((error: unknown) => {
+      if (mounted.current) setOperationError(`No se pudo descargar el PDF. ${errorMessage(error)}`);
+    });
+  }
+
   function goBack(): void {
     if (actionRef.current !== null || busyRef.current || leaving.current) return;
     if (sectionsOpen) { setSectionsOpen(false); return; }
@@ -258,6 +270,8 @@ function OrderDetailContent(props: OrderDetailScreenProps) {
           <Text numberOfLines={1} style={styles.headerStatus}>{STATUS_LABELS[group.status]}</Text>
         </ScrollView>
       </View>
+      {pdfAvailable ? <IconButton name={action === "pdf" ? "hourglass-outline" : "document-text-outline"}
+        label={action === "pdf" ? "Generando el PDF de la orden" : "Descargar PDF de la orden"} disabled={locked} onPress={downloadPdf} /> : null}
       <IconButton name="home-outline" label="Ir a mi jornada" disabled={locked} onPress={() => leaveDetails(true)} />
       <IconButton name="refresh-outline" label="Actualizar orden y trabajos" disabled={locked} onPress={refresh} />
       </View>

@@ -38,3 +38,19 @@ test("la entrega del técnico exige y envía el tipo de falla solo si el servido
   assert.equal(supported.receivedByName, null);
   assert.equal(technicianDeliveryInput(draft({ faultType: "operative" }), signature).faultType, null, "con un servidor anterior no se envía");
 });
+
+test("la firma del cliente es opcional, pero el nombre y la firma van juntos", () => {
+  const stroke = [[{ x: 10, y: 40 }, { x: 40, y: 10 }, { x: 70, y: 40 }]];
+  assert.deepEqual(deliveryDraftErrors(draft(), false, false, true), {}, "sin cliente se entrega igual");
+  assert.ok(deliveryDraftErrors(draft({ receivedByName: "Ana" }), false, false, true).clientSignature, "nombre sin firma");
+  assert.ok(deliveryDraftErrors(draft({ clientStrokes: stroke }), false, false, true).receivedByName, "firma sin nombre");
+  assert.ok(deliveryDraftErrors(draft({ receivedByName: "x".repeat(201), clientStrokes: stroke }), false, false, true).receivedByName, "nombre demasiado largo");
+  assert.deepEqual(deliveryDraftErrors(draft({ receivedByName: "Ana", clientStrokes: stroke }), false, false, true), {});
+  assert.deepEqual(deliveryDraftErrors(draft({ receivedByName: "Ana" }), false), {}, "con un servidor anterior no se valida el cliente");
+  const signed = technicianDeliveryInput(draft({ receivedByName: "  Ana Pérez " }), signature, true, "data:image/png;base64,BBBB");
+  assert.equal(signed.receivedByName, "Ana Pérez");
+  assert.equal(signed.clientSignature, "data:image/png;base64,BBBB");
+  const unsigned = technicianDeliveryInput(draft(), signature, true, null);
+  assert.equal(unsigned.receivedByName, null);
+  assert.equal(unsigned.clientSignature, null);
+});

@@ -330,6 +330,7 @@ function Application({ app, allowAutomaticPin }: { app: ReturnType<typeof useTec
         technicianName={app.data?.technician.name ?? `${app.session.user.name} ${app.session.user.lastnames}`}
         signatureAccess={app.signatureAccess}
         onLoadDelivery={app.loadOrderDelivery}
+        onDownloadPdf={app.session.mode === "live" ? app.downloadOrderPdf : undefined}
         onStart={app.startOrder}
         onDeliver={app.deliverOrder}
         storageKey={app.storageKey}

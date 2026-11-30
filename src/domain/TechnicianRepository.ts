@@ -139,6 +139,8 @@ export interface TechnicianRepository extends Partial<OfflineSyncPort>, Partial<
   uploadGroupFiles(scope: GroupScope, files: LocalPhoto[]): Promise<void>;
   deleteGroupFile(scope: GroupScope, fileId: string): Promise<void>;
   orderDelivery(scope: GroupScope, requireFresh?: boolean): Promise<MaintenanceDeliveryContext>;
+  /** Descarga el informe PDF de la OT y abre el menú del sistema para guardarlo o enviarlo (con conexión). */
+  downloadOrderPdf?(scope: GroupScope, name: string): Promise<void>;
   startOrder(scope: GroupScope): Promise<void>;
   deliverOrder(scope: GroupScope, input: MaintenanceDeliveryInput): Promise<void>;
 }

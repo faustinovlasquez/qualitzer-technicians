@@ -344,7 +344,7 @@ export class DemoTechnicianRepository implements TechnicianRepository {
       incompleteChecklists: group.works.flatMap((work) => work.checklists.filter((list) => list.required && !list.steps.every(isChecklistStepSatisfied)).map((list) => `${work.title} — ${list.name}`)),
       suggestedDurationMinutes: Math.round(group.works.reduce((total, work) => total + Math.max(work.executedMinutes, work.elapsedSeconds / 60), 0)),
       canStart: group.status === "pending", canDeliver: group.status !== "completed" && group.status !== "delivered",
-      technicianDeliverySupported: true, technicianFaultTypeSupported: true, canTechnicianDeliver: group.status !== "completed" && group.status !== "delivered",
+      technicianDeliverySupported: true, technicianFaultTypeSupported: true, technicianClientSignatureSupported: true, canTechnicianDeliver: group.status !== "completed" && group.status !== "delivered",
       totalWorks: group.works.length, pendingWorkNames: group.works.filter(work => work.status !== "delivered").map(work => work.title),
       pendingDeliveryChecklists: group.works.flatMap(work => work.checklists.filter(list => !list.steps.every(isChecklistStepSatisfied)).map(list => `${work.title} — ${list.name}`)),
     };

@@ -787,6 +787,10 @@ export class OfflineTechnicianRepository implements TechnicianRepository, Offlin
   deleteFile: TechnicianRepository["deleteFile"] = (scope, id, stepId) => this.onlineOnly(() => this.remote.deleteFile(scope, id, stepId), scope);
   deleteGroupFile: TechnicianRepository["deleteGroupFile"] = (scope, id) => this.onlineOnly(() => this.remote.deleteGroupFile(scope, id), scope);
   startOrder: TechnicianRepository["startOrder"] = (scope) => this.onlineOnly(() => this.remote.startOrder(scope), scope);
+  downloadOrderPdf: NonNullable<TechnicianRepository["downloadOrderPdf"]> = (scope, name) => this.onlineOnly(async () => {
+    if (!this.remote.downloadOrderPdf) throw new Error("Esta versión no permite descargar el PDF.");
+    await this.remote.downloadOrderPdf(scope, name);
+  }, scope);
   deliverOrder: TechnicianRepository["deliverOrder"] = (scope, input) => this.onlineOnly(() => this.remote.deliverOrder(scope, input), scope);
   orderDelivery: TechnicianRepository["orderDelivery"] = async (scope, requireFresh = false) => {
     this.branch(scope.companyBranchId);
