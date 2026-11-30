@@ -3,7 +3,15 @@ import { clockTimeSchema, mobileUuidSchema, positiveCreationIdSchema } from "./c
 
 export const notificationPreferencesSchema = z.object({ materialReceipts: z.boolean().optional(), assignments: z.boolean(), timers: z.boolean(), remindAfterMinutes: z.union([z.literal(30), z.literal(60), z.literal(120)]), repeatEveryMinutes: z.union([z.literal(60), z.literal(120), z.literal(240)]), quietHoursStart: clockTimeSchema, quietHoursEnd: clockTimeSchema }).strict();
 export const notificationDeviceInputSchema = z.object({ installationId: mobileUuidSchema, expoPushToken: z.string().regex(/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{10,200}\]$/), projectId: mobileUuidSchema, platform: z.enum(["android", "ios"]), companyBranchId: positiveCreationIdSchema, preferences: notificationPreferencesSchema }).strict();
-export const notificationKindSchema = z.enum(["WORK_TECHNICIAN_ASSIGNED", "RUNNING_TIMER_REMINDER", "MOBILE_PUSH_TEST", "MATERIAL_RECEIPT_AVAILABLE", "MATERIAL_RECEIPT_REMINDER"]);
+export const notificationKindSchema = z.enum(["WORK_TECHNICIAN_ASSIGNED", "RUNNING_TIMER_REMINDER", "MOBILE_PUSH_TEST", "MATERIAL_RECEIPT_AVAILABLE", "MATERIAL_RECEIPT_REMINDER", "NOTICE"]);
+/** Cabecera con la que la app avisa a la pasarela que entiende el aviso genérico (las apps antiguas no lo reciben en la bandeja). */
+export const NOTICE_KINDS_HEADER = "X-Qualitzer-Notice-Kinds";
+/** Aviso genérico del gestor de notificaciones: título y texto ya redactados, y un destino opcional ({ maintenanceId } o { requestId }). */
+export const notificationNoticeSchema = z.object({
+  title: z.string().min(1).max(100),
+  body: z.string().max(300),
+  target: z.record(z.string().regex(/^[A-Za-z]{1,40}$/), positiveCreationIdSchema).refine((value) => Object.keys(value).length <= 5).optional(),
+}).strip();
 export const notificationStateSchema = z.enum(["pending", "sending", "accepted", "receiving", "receipt_ok", "receipt_unknown", "cancelled", "expired", "dead"]);
 export const notificationDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const timestamp = Date.parse(`${value}T00:00:00.000Z`);
@@ -14,8 +22,15 @@ export const notificationOriginSchema = z.string().max(2048).refine((value) => {
   try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) && url.origin === value; } catch { return false; }
 });
 export const notificationDataSchema = z.object({ recipient: z.object({ userId: positiveCreationIdSchema, workerId: positiveCreationIdSchema }).optional(), tenantOrigin: notificationOriginSchema, companyBranchId: positiveCreationIdSchema, eventId: mobileUuidSchema, kind: notificationKindSchema, groupType: z.enum(["work", "negotiation", "maintenance"]).nullable(), groupId: positiveCreationIdSchema.nullable(), workId: positiveCreationIdSchema.nullable(), date: notificationDateSchema.nullable(),
-  materialReceiptIds: z.array(positiveCreationIdSchema).min(1).max(50).optional() }).refine((value) => {
+  materialReceiptIds: z.array(positiveCreationIdSchema).min(1).max(50).optional(), notice: notificationNoticeSchema.optional() }).refine((value) => {
   if (value.materialReceiptIds !== undefined && value.kind !== "MATERIAL_RECEIPT_AVAILABLE" && value.kind !== "MATERIAL_RECEIPT_REMINDER") return false;
+  // Aviso genérico: lleva su texto; sin trabajo ni fecha; como grupo solo la OT de destino (mantenimiento) o nada.
+  if ((value.notice !== undefined) !== (value.kind === "NOTICE")) return false;
+  if (value.kind === "NOTICE") {
+    if (value.workId !== null || value.date !== null) return false;
+    if (value.groupType === null) return value.groupId === null;
+    return value.groupType === "maintenance" && value.groupId !== null && value.notice?.target?.maintenanceId === value.groupId;
+  }
   if (value.kind === "MOBILE_PUSH_TEST" || value.kind === "MATERIAL_RECEIPT_AVAILABLE" || value.kind === "MATERIAL_RECEIPT_REMINDER") return value.groupType === null && value.groupId === null && value.workId === null && value.date === null;
   if (value.groupType === null || value.groupId === null) return false;
   return value.workId !== null || (value.kind === "WORK_TECHNICIAN_ASSIGNED" && (value.groupType === "negotiation" || value.groupType === "maintenance"));

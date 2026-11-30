@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { mobileUuidSchema } from "../../src/domain/creation";
-import { notificationDeleteResultSchema, notificationDeviceInputSchema, notificationDeviceResultSchema, notificationInboxSchema, notificationReadAllResultSchema, notificationReadResultSchema, notificationStatusSchema, notificationTestResultSchema, activeTimersSchema } from "../../src/domain/notifications";
+import { notificationDeleteResultSchema, notificationDeviceInputSchema, notificationDeviceResultSchema, notificationInboxSchema, notificationKindSchema, notificationReadAllResultSchema, notificationReadResultSchema, notificationStatusSchema, notificationTestResultSchema, activeTimersSchema, NOTICE_KINDS_HEADER } from "../../src/domain/notifications";
 import { mobileActor } from "../creation/authorization";
 import { parseUpstream } from "../contracts";
 import { GatewayError } from "../errors";
@@ -11,6 +11,25 @@ import { emptySchema, positiveId } from "../validation";
 const branchQuery = z.object({ companyBranchId: positiveId.transform(Number) }).strict();
 const inboxQuery = branchQuery.extend({ page: positiveId.transform(Number).pipe(z.number().max(1000)).default(1), unreadOnly: z.enum(["true", "false"]).optional() });
 const queryFor = (branch: number) => new URLSearchParams({ companyBranchId: String(branch) });
+
+/** ¿La app declaró que entiende el aviso genérico? (cabecera con tipos separados por coma). */
+export function understandsNotices(header: string | string[] | undefined): boolean {
+  const values = Array.isArray(header) ? header : header === undefined ? [] : [header];
+  return values.some((value) => value.split(",").some((kind) => kind.trim() === "NOTICE"));
+}
+
+/**
+ * Un tipo de aviso que esta pasarela todavía no conoce (servidor más nuevo) se omite en vez de invalidar toda la
+ * bandeja; todo lo demás se sigue validando estrictamente.
+ */
+export function withoutUnknownKinds(value: unknown): unknown {
+  if (value === null || typeof value !== "object" || !("items" in value) || !Array.isArray(value.items)) return value;
+  const known: readonly string[] = notificationKindSchema.options;
+  return { ...value, items: value.items.filter((item: unknown) => {
+    const kind = item !== null && typeof item === "object" && "kind" in item ? item.kind : undefined;
+    return typeof kind !== "string" || known.includes(kind);
+  }) };
+}
 
 export function createNotificationsRouter(upstream: Upstream, tenantOrigin: string): Router {
   const router = Router();
@@ -59,10 +78,13 @@ export function createNotificationsRouter(upstream: Upstream, tenantOrigin: stri
     const query = queryFor(companyBranchId);
     query.set("page", String(page));
     if (unreadOnly === "true") query.set("unreadOnly", "true");
-    const result = parseUpstream(notificationInboxSchema, await upstream.request("/mobile-notifications/inbox", { token, query }));
+    const result = parseUpstream(notificationInboxSchema, withoutUnknownKinds(await upstream.request("/mobile-notifications/inbox", { token, query })));
     if (result.page !== page) throw new GatewayError(502, "MOBILE_PUSH_IDENTITY_MISMATCH");
+    // El aviso genérico solo va a las apps que lo entienden: una app antigua rechazaría la página completa.
+    const notices = understandsNotices(req.headers[NOTICE_KINDS_HEADER.toLowerCase()]);
     // Si la base de datos es compartida por varias empresas, un aviso ajeno se omite en vez de invalidar toda la bandeja.
-    res.json({ ...result, items: result.items.filter((item) => item.data.tenantOrigin === tenantOrigin && item.data.companyBranchId === companyBranchId) });
+    res.json({ ...result, items: result.items.filter((item) => item.data.tenantOrigin === tenantOrigin && item.data.companyBranchId === companyBranchId
+      && (notices || item.kind !== "NOTICE")) });
   });
   router.patch("/inbox/read-all", async (req, res) => {
     if (req.body !== undefined) throw new GatewayError(400, "INVALID_INPUT");

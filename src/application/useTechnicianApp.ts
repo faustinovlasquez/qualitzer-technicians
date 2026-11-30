@@ -596,7 +596,9 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
     traceNotificationTap(`app recibe el aviso en pestaña=${state.current.tab} detalle=${Boolean(state.current.selected || state.current.selectedOrder || state.current.selectedCreationKind)}`);
     // Materiales y prueba solo cambian de pestaña: no esperan la actualización inicial (al abrir la app desde el aviso
     // puede tardar más que la espera y el toque se perdía en la vista principal).
-    const tabOnlyNotice = payload.kind === "MOBILE_PUSH_TEST" || payload.kind === "MATERIAL_RECEIPT_AVAILABLE" || payload.kind === "MATERIAL_RECEIPT_REMINDER";
+    // Un aviso genérico sin OT de destino solo lleva a la bandeja de avisos.
+    const plainNotice = payload.kind === "NOTICE" && (payload.groupType !== "maintenance" || payload.groupId === null);
+    const tabOnlyNotice = payload.kind === "MOBILE_PUSH_TEST" || payload.kind === "MATERIAL_RECEIPT_AVAILABLE" || payload.kind === "MATERIAL_RECEIPT_REMINDER" || plainNotice;
     if (!tabOnlyNotice && (!await waitForActionUnlock(8000) || !notificationContextIsCurrent(context))) {
       traceNotificationTap("app no navega: actualización en curso");
       setNoticeError("La app está terminando una actualización. Vuelve a tocar el aviso en unos segundos.");
@@ -622,10 +624,10 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
       setNoticeError("Cierra la sección del perfil que estás editando y vuelve a tocar el aviso. Así no se pierden cambios sin guardar.");
       return false;
     }
-    if (payload.kind === "MOBILE_PUSH_TEST" || payload.kind === "MATERIAL_RECEIPT_AVAILABLE" || payload.kind === "MATERIAL_RECEIPT_REMINDER") {
+    if (payload.kind === "MOBILE_PUSH_TEST" || payload.kind === "MATERIAL_RECEIPT_AVAILABLE" || payload.kind === "MATERIAL_RECEIPT_REMINDER" || plainNotice) {
       // Los avisos de entrega de materiales abren directamente la pestaña Materiales.
-      const target = payload.kind === "MOBILE_PUSH_TEST" ? "notifications" : "materials";
-      if (payload.kind !== "MOBILE_PUSH_TEST") setMaterialReceiptFocus({ eventId: payload.eventId, receiptIds: payload.materialReceiptIds ?? [] });
+      const target = materialNotice ? "materials" : "notifications";
+      if (materialNotice) setMaterialReceiptFocus({ eventId: payload.eventId, receiptIds: payload.materialReceiptIds ?? [] });
       state.current = { ...state.current, tab: target };
       setTab(target); setError(null); setNoticeError(null);
       traceNotificationTap(`app cambia a la pestaña ${target}`);
@@ -633,6 +635,10 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
     }
     if (payload.groupType === null || payload.groupId === null) { setNoticeError("La notificación no identifica un trabajo disponible."); return false; }
     const opened = await openAssignmentTarget({ groupType: payload.groupType, groupId: payload.groupId, workId: payload.workId }, payload.date, () => notificationContextIsCurrent(context));
+    // Aviso genérico de una OT: se abre si está en tu jornada de hoy; si no, se explica dónde buscarla.
+    if (!opened && payload.kind === "NOTICE" && notificationContextIsCurrent(context)) {
+      setNoticeError(`No encontramos la OT #${payload.groupId} en tu jornada de hoy. Búscala en la Agenda.`);
+    }
     traceNotificationTap(opened ? "app abre la OT o el trabajo" : "app no encontró la OT o el trabajo del aviso");
     return opened;
   }

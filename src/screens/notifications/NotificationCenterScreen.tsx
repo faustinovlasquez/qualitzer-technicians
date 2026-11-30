@@ -7,7 +7,7 @@ import type { MobileNotificationsModel } from "../../notifications/useMobileNoti
 import { DeviceSecurityContext, PrivateModal } from "../../security/DeviceSecurityContext";
 import { BodyText, Button, Card, EmptyState, IconButton, SectionTitle } from "../../ui/components";
 import { palette, radius, typography } from "../../ui/theme";
-import { notificationCounts, notificationDeliveryLabels, notificationErrorMessage, notificationKinds, notificationNoticeMessage, notificationSupportCode, notificationTimestamp, notificationWorkDate, notificationWorkReference } from "./notificationPresentation";
+import { notificationCounts, notificationDeliveryLabels, notificationErrorMessage, notificationItemText, notificationKinds, notificationNoticeMessage, notificationSupportCode, notificationTimestamp, notificationWorkDate, notificationWorkReference } from "./notificationPresentation";
 
 const notificationKindColors: { [K in NotificationInboxItem["kind"]]: { iconColor: string; backgroundColor: string } } = {
   MATERIAL_RECEIPT_AVAILABLE: { iconColor: palette.primary, backgroundColor: palette.primarySoft },
@@ -15,6 +15,7 @@ const notificationKindColors: { [K in NotificationInboxItem["kind"]]: { iconColo
   WORK_TECHNICIAN_ASSIGNED: { iconColor: palette.primary, backgroundColor: palette.primarySoft },
   RUNNING_TIMER_REMINDER: { iconColor: palette.amber, backgroundColor: palette.amberSoft },
   MOBILE_PUSH_TEST: { iconColor: palette.info, backgroundColor: palette.infoSoft },
+  NOTICE: { iconColor: palette.primary, backgroundColor: palette.primarySoft },
 };
 
 export function NotificationCenterScreen({ notifications, onBack }: { notifications: MobileNotificationsModel; onBack?: () => void }) {
@@ -148,15 +149,15 @@ function NotificationCenterContent({ notifications, onBack }: { notifications: M
         {client ? <Button title="Actualizar bandeja" variant="secondary" disabled={busy} onPress={() => { void load(); }} /> : null}
       </Card> : <View style={styles.stack}>
         {state.inbox.map((item) => {
-          const kind = notificationKinds[item.kind];
+          const kind = { ...notificationKinds[item.kind], ...notificationItemText(item) };
           const kindColors = notificationKindColors[item.kind];
           const reference = notificationWorkReference(item);
           const date = notificationWorkDate(item.data.date);
           const expanded = detailsId === item.id;
           return <View key={item.id} style={[styles.event, !item.readAt && styles.eventUnread]}>
             <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }}
-              accessibilityLabel={`${kind.title}. ${item.readAt ? "Leída" : "Sin leer"}. ${reference ?? (item.kind === "MOBILE_PUSH_TEST" ? "Prueba" : "Materiales por recibir")}. ${notificationTimestamp(item.createdAt)}`}
-              accessibilityHint={item.kind === "MOBILE_PUSH_TEST" ? "Abre la notificación de prueba" : "Abre el recurso si tu cuenta conserva acceso"}
+              accessibilityLabel={`${kind.title}. ${item.readAt ? "Leída" : "Sin leer"}. ${reference ?? (item.kind === "MOBILE_PUSH_TEST" ? "Prueba" : item.kind === "NOTICE" ? kind.description : "Materiales por recibir")}. ${notificationTimestamp(item.createdAt)}`}
+              accessibilityHint={item.kind === "MOBILE_PUSH_TEST" ? "Abre la notificación de prueba" : item.kind === "NOTICE" && item.data.groupId === null ? "Marca el aviso como leído" : "Abre el recurso si tu cuenta conserva acceso"}
               onPress={() => { if (canAct()) void client?.openInboxItem(item.id); }} style={({ pressed }) => [styles.eventMain, pressed && styles.pressed, busy && styles.disabled]}>
               <View style={[styles.eventIcon, { backgroundColor: kindColors.backgroundColor }]}><Ionicons name={kind.icon} size={24} color={kindColors.iconColor} accessible={false} /></View>
               <View style={styles.eventBody}>

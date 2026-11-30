@@ -7,7 +7,15 @@ export const notificationKinds: { [K in NotificationInboxItem["kind"]]: { title:
   WORK_TECHNICIAN_ASSIGNED: { title: "Nueva asignación", icon: "briefcase-outline", description: "Tienes una nueva asignación para revisar." },
   RUNNING_TIMER_REMINDER: { title: "Cronómetro activo", icon: "timer-outline", description: "Revisa el tiempo de tu trabajo en curso." },
   MOBILE_PUSH_TEST: { title: "Notificación de prueba", icon: "notifications-outline", description: "Una prueba de los avisos de este teléfono." },
+  NOTICE: { title: "Aviso", icon: "megaphone-outline", description: "Tienes un aviso nuevo." },
 };
+
+/** Título y texto de un aviso en la bandeja: el aviso genérico trae los suyos; los demás usan los de su tipo. */
+export function notificationItemText(item: NotificationInboxItem): { title: string; description: string } {
+  const kind = notificationKinds[item.kind];
+  if (item.kind !== "NOTICE" || !item.data.notice) return { title: kind.title, description: kind.description };
+  return { title: item.data.notice.title, description: item.data.notice.body || kind.description };
+}
 
 export const notificationDeliveryLabels: { [K in NotificationInboxItem["state"]]: string } = {
   pending: "Pendiente de envío", sending: "En proceso de envío", accepted: "Aceptado por el servicio de envío",
@@ -17,7 +25,8 @@ export const notificationDeliveryLabels: { [K in NotificationInboxItem["state"]]
 
 export function notificationWorkReference(item: NotificationInboxItem): string | null {
   const { groupType, groupId, workId } = item.data;
-  if (item.kind === "MOBILE_PUSH_TEST" || item.kind === "MATERIAL_RECEIPT_AVAILABLE" || item.kind === "MATERIAL_RECEIPT_REMINDER") return null;
+  // El aviso genérico ya nombra la OT o la solicitud en su texto.
+  if (item.kind === "MOBILE_PUSH_TEST" || item.kind === "MATERIAL_RECEIPT_AVAILABLE" || item.kind === "MATERIAL_RECEIPT_REMINDER" || item.kind === "NOTICE") return null;
   if (groupType === "negotiation") return `OT #${groupId}${workId !== null ? ` · Trabajo #${workId}` : ""}`;
   if (groupType === "maintenance") return `Mantenimiento #${groupId}${workId !== null ? ` · Trabajo #${workId}` : ""}`;
   return workId !== null || groupId !== null ? `Trabajo #${workId ?? groupId}` : "Trabajo asignado";
@@ -81,6 +90,7 @@ export function notificationSupportCode(code: string | null | undefined): string
 
 const notices: { [notice: string]: string } = {
   "Tienes materiales pendientes de confirmar.": "Tienes materiales pendientes de confirmar.",
+  "Tienes un aviso nuevo en tu bandeja.": "Tienes un aviso nuevo en tu bandeja.",
   "Notificaciones activadas para esta sesión.": "Avisos activados para este teléfono.",
   "Preferencias guardadas en el servidor.": "Tus preferencias se han guardado.",
   "Registro de notificaciones desactivado.": "Avisos desactivados en este teléfono.",

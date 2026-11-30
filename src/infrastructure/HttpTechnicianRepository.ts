@@ -64,7 +64,7 @@ import { pautaAddInputSchema, pautaAddResultSchema, pautaSchema, type Maintenanc
 import { maintenanceInfoSchema, maintenanceInfoUpdateSchema, type MaintenanceInfoPort } from "../domain/maintenanceInfo";
 import { maintenanceResourcesSchema, resourceAddInputSchema, resourceCatalogPageSchema, resourceCatalogQuerySchema, resourceQuantityInputSchema, type MaintenanceResourcesPort } from "../domain/maintenanceResources";
 import { creationInputSchema, creationOptionsQuerySchema, creationOptionsSchema, creationResultSchema, mobileUuidSchema, positiveCreationIdSchema, type CreationInput, type CreationOptionsQuery } from "../domain/creation";
-import { activeTimersSchema, notificationDeleteResultSchema, notificationDeviceInputSchema, notificationDeviceResultSchema, notificationInboxSchema, notificationReadAllResultSchema, notificationReadResultSchema, notificationStatusSchema, notificationTestResultSchema, type NotificationDeviceInput } from "../domain/notifications";
+import { activeTimersSchema, notificationDeleteResultSchema, notificationDeviceInputSchema, notificationDeviceResultSchema, notificationInboxSchema, notificationReadAllResultSchema, notificationReadResultSchema, notificationStatusSchema, notificationTestResultSchema, NOTICE_KINDS_HEADER, type NotificationDeviceInput } from "../domain/notifications";
 
 
 export class HttpTechnicianRepository implements TechnicianRepository {
@@ -590,7 +590,9 @@ export class HttpTechnicianRepository implements TechnicianRepository {
   unregisterNotificationDevice(branch: number, installation: string) { return this.request<void>(this.notificationPath(branch, `device/${mobileUuidSchema.parse(installation)}`), "DELETE"); }
   async notificationInbox(branch: number, page: number, unreadOnly?: boolean) {
     if (!Number.isInteger(page) || page < 1 || page > 1000) throw new Error("MOBILE_PUSH_INVALID_PAGE");
-    const result = notificationInboxSchema.parse(await this.request<unknown>(`${this.notificationPath(branch, "inbox")}&page=${page}${unreadOnly === true ? "&unreadOnly=true" : ""}`));
+    // La cabecera pide también los avisos genéricos del gestor (la pasarela no se los manda a las apps antiguas).
+    const result = notificationInboxSchema.parse(await this.request<unknown>(`${this.notificationPath(branch, "inbox")}&page=${page}${unreadOnly === true ? "&unreadOnly=true" : ""}`,
+      "GET", undefined, undefined, undefined, undefined, { [NOTICE_KINDS_HEADER]: "NOTICE" }));
     if (result.page !== page) throw new Error("MOBILE_PUSH_IDENTITY_MISMATCH");
     // Un aviso de otra empresa o sucursal (base de datos compartida) se omite en vez de invalidar toda la bandeja.
     const origin = this.selectedTenant().portalOrigin;
