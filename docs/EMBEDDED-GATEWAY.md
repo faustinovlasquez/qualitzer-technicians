@@ -1,4 +1,4 @@
-# @qualitzer/mobile-gateway 1.0.55
+# @qualitzer/mobile-gateway 1.0.56
 
 Runtime Node reutilizable generado desde Qualitzer-Mobile. **El tarball es un artefacto generado: no editarlo ni modificar el bundle instalado.** Los cambios se realizan en las fuentes del móvil y se regenera con scripts/pack-mobile-gateway.cjs. No contiene Expo, React Native, sharp, QR, router de desarrollo, listener, secretos ni datos de sesiones.
 
@@ -7,7 +7,9 @@ Runtime Node reutilizable generado desde Qualitzer-Mobile. **El tarball es un ar
 **1.0.6 admite avisos de mantenimiento completo sin trabajo hijo.** El contrato acepta `groupType: "maintenance"` y `workId: null` exclusivamente para asignaciones, no para recordatorios de cronómetro. Conserva todas las comprobaciones de destinatario, empresa y sucursal. Requiere el backend de asignaciones completas y la APK 1.0.17 para mostrar y abrir estas órdenes. Los paquetes 1.0.5 y anteriores no se sustituyen. Sin migración nueva.
 
 ## API pública
-La entrega vigente usa 1.0.55. Se conservan sin sobrescribir todos los artefactos anteriores.
+La entrega vigente usa 1.0.56. Se conservan sin sobrescribir todos los artefactos anteriores.
+
+1.0.56 agrega la firma opcional del cliente en la entrega técnica del mantenimiento: `POST /deliver` con `acknowledgeDelivery` acepta `receivedByName` y `clientSignature` juntos (o ninguno; si viene uno solo responde 400 `CLIENT_SIGNATURE_AND_NAME_REQUIRED`) y los envía a `/maintenances/:id/technician-delivery`. La lectura de la entrega informa `technicianClientSignatureSupported: true` para que la app muestre el recuadro. También agrega `GET /:groupId/report.pdf`: el informe PDF de una OT de la agenda de la persona (el mismo de la web, hasta 40 MB), que pide a `/maintenances/:id/pdf`. Requiere el backend con la firma del cliente en `technician-delivery` y la generación del PDF; un backend anterior rechaza la firma del cliente. Sin migraciones.
 
 1.0.55 abre la app a las personas de un cliente (cuentas `CUSTOMER` del portal; Plan-mantenimientos-cliente.md, etapas 9 a 11). `GET /api/auth/me` deja pasar `accountType` y `customerAccess` (clientes y rol de la persona) y la agenda `savedCustomerId` de cada mantenimiento. Ruta nueva `GET /api/assignments/customer-equipment?customerId=` (equipos del cliente elegido; el backend revisa que sea de su cuenta). Taller, creación y recepción de materiales responden 403 `CUSTOMER_ACCOUNT_FORBIDDEN` a estas cuentas. Requiere el backend con la guardia de cuentas del cliente y `GET /technician-dashboard/customer-equipment`, y las migraciones `20261204100000`, `20261204110000`, `20261204120000` y `20261205100000`.
 

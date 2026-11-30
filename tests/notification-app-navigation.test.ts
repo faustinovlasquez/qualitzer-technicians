@@ -169,6 +169,7 @@ function fixture(tab: FixtureApp["tab"] = "profile", unreadCount: number | null 
     if (id === "../ui/colorScheme") return { readColorPreference: () => "light", changeColorPreference: resolved };
     if (id === "@expo/vector-icons") return { Ionicons: "Ionicons" };
     if (id === "./permissions/PermissionsPanel") return { PermissionsPanel: "PermissionsPanel" };
+    if (id === "../versions/VersionsPanel") return { VersionsPanel: "VersionsPanel" };
     if (id === "expo-constants") return { __esModule: true, default: { expoConfig: { version: "1.0.84" } } };
     return forbidden(id);
   });
@@ -191,6 +192,7 @@ function fixture(tab: FixtureApp["tab"] = "profile", unreadCount: number | null 
     ["./src/ui/motion", { FadeIn: "FadeIn", animateNextLayout: () => {} }],
     ["./src/screens/creation/CreationSuccess", { CreationSuccess: "CreationSuccess" }],
     ["./src/screens/signatures/SignatureSetupPrompt", { SignatureSetupPrompt: "SignatureSetupPrompt" }],
+    ["./src/versions/UpdatePrompt", { UpdatePrompt: "UpdatePrompt", useLoginTracking: () => undefined }],
     ["./src/screens/creation/CreationModal", { CreationModal: "CreationModal" }],
     ["./src/location/LocationHistoryPanel", { LocationHistoryPanel: "LocationHistoryPanel" }],
     ["./src/location/LocationSettingsPanel", { LocationSettingsPanel: "LocationSettingsPanel" }],

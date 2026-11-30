@@ -6,6 +6,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useTechnicianApp } from "./src/application/useTechnicianApp";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { SignatureSetupPrompt } from "./src/screens/signatures/SignatureSetupPrompt";
+import { UpdatePrompt, useLoginTracking } from "./src/versions/UpdatePrompt";
 import { TenantSelectionScreen } from "./src/screens/TenantSelectionScreen";
 import { DashboardScreen } from "./src/screens/DashboardScreen";
 import { WorkDetailScreen } from "./src/screens/WorkDetailScreen";
@@ -447,6 +448,9 @@ function ApplicationRoot() {
   const app = useTechnicianApp({ allowed: !security.blocked, isAllowed: security.isUnlocked });
   useEffect(() => () => security.controller.invalidateTrustedNativeInteraction(), [security.controller, app.storageKey, app.session?.token, app.session?.user.workerId]);
   const [securityConsidered, setSecurityConsidered] = useState<string | null>(null);
+  // Aviso de versión nueva en Google Play: al iniciar sesión y al abrir la app con la sesión guardada.
+  useLoginTracking(app.session?.token ?? null, app.restoring);
+  const [updatePromptOpen, setUpdatePromptOpen] = useState(false);
   const previousBlocked = useRef(security.blocked);
   useEffect(() => {
     if (app.session?.mode === "live" && app.liveVerified && !app.busy && !app.loading && !app.restoring && !app.finalizingSession && !app.forcePassword
@@ -476,7 +480,9 @@ function ApplicationRoot() {
     {app.creationNotice && app.session && !app.busy ? <CreationSuccess {...app.creationNotice} demo={app.session.mode === "demo"} onContinue={app.dismissCreationNotice} /> : null}
     {app.session ? <SignatureSetupPrompt access={app.signatureAccess} firstName={app.session.user.name.trim().split(/\s+/)[0] ?? ""}
       enabled={app.session.mode === "live" && Boolean(app.liveVerified) && !app.busy && !app.loading && !app.restoring && !app.finalizingSession && !app.forcePassword
-        && !app.selected && !app.selectedOrder && !app.selectedCreationKind && !app.selectedOffline && !app.notificationOpening && !security.blocked} /> : null}
+        && !app.selected && !app.selectedOrder && !app.selectedCreationKind && !app.selectedOffline && !app.notificationOpening && !security.blocked && !updatePromptOpen} /> : null}
+    <UpdatePrompt sessionKey={app.session?.token ?? null} onVisibleChange={setUpdatePromptOpen}
+      enabled={Boolean(app.session) && !app.busy && !app.loading && !app.restoring && !app.finalizingSession && !app.forcePassword && !app.notificationOpening && !security.blocked} />
     <Modal visible={Boolean(app.session && app.selectedOffline)} animationType="slide" onRequestClose={app.closeOffline}>
       <View style={styles.app}>
         {app.offlineController && app.session?.branchId ? <>

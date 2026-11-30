@@ -21,11 +21,12 @@ import { connectionPresentation } from "../offline/connectionPresentation";
 import { openPrivacyPolicy } from "../infrastructure/privacyPolicy";
 import { PermissionsPanel } from "./permissions/PermissionsPanel";
 import { changeColorPreference, readColorPreference, type ColorPreference } from "../ui/colorScheme";
+import { VersionsPanel } from "../versions/VersionsPanel";
 
-type Section = "profile" | "permissions" | "appearance" | "security" | "location" | "company" | "connection" | "privacy" | "logout";
+type Section = "profile" | "permissions" | "appearance" | "security" | "location" | "company" | "connection" | "versions" | "privacy" | "logout";
 const sectionTitles: { [K in Section]: string } = {
   profile: "Mi perfil", permissions: "Permisos", appearance: "Apariencia", security: "Seguridad", location: "Ubicación", company: "Empresa y sucursal",
-  connection: "Conexión con Qualitzer", privacy: "Privacidad y datos", logout: "Cerrar sesión",
+  connection: "Conexión con Qualitzer", versions: "Versiones", privacy: "Privacidad y datos", logout: "Cerrar sesión",
 };
 
 /** Ajustes al estilo de Android: un menú agrupado y cada opción abre su propia vista de detalle. */
@@ -108,6 +109,7 @@ export function ProfileScreen({ session, profileAccess, companyBranding, deviceS
       {health && <Badge label={health.backendReachable ? "Pasarela y backend disponibles" : "Pasarela disponible · backend sin respuesta"} tone={health.backendReachable ? "success" : "warning"} />}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     </Card> : null}
+    {section === "versions" ? <VersionsPanel disabled={busy} /> : null}
     {section === "privacy" ? <Card style={styles.stack}>
       <SectionTitle title="Tus datos, bajo control" />
       <BodyText>{Platform.OS === "web" ? "La sesión se recuerda en este navegador, incluso al recargar o volver a abrir la app." : "La sesión se recuerda al volver a abrir la app y se protege con el almacén seguro del dispositivo."}</BodyText>
@@ -170,6 +172,7 @@ export function ProfileScreen({ session, profileAccess, companyBranding, deviceS
     <Group>
       <MenuRow icon="business" color={palette.primary} title="Empresa y sucursal" subtitle={`${session.tenant.name} · ${currentBranch?.name ?? "Sin sucursal"}`} onPress={() => setSection("company")} />
       <MenuRow icon="pulse" color={palette.success} title="Conexión con Qualitzer" subtitle="Estado de la pasarela y del servidor" onPress={() => setSection("connection")} />
+      <MenuRow icon="sparkles" color={palette.orange} title="Versiones" subtitle={`${version ? `Versión ${version} · ` : ""}Buscar actualizaciones · Novedades`} onPress={() => setSection("versions")} />
     </Group>
 
     <Group>

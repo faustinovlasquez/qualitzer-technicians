@@ -1,3 +1,7 @@
+# Firma del cliente, informe PDF y versiones en la app: gateway 1.0.56 (APK 1.0.163)
+
+Al entregar un mantenimiento se puede agregar, opcional, el nombre y la firma de quien recibe por parte del cliente. La app descarga el informe PDF de la OT y suma Ajustes → Versiones con aviso de versión nueva de Google Play. Desplegar primero el backend con la firma del cliente en la entrega técnica y el PDF del mantenimiento, luego esta pasarela. Sin migraciones. Ver [actualización 1.0.163](ACTUALIZACION-1.0.163.md).
+
 # Personas de un cliente en la app: gateway 1.0.55 (APK 1.0.160)
 
 Las personas de un cliente (cuenta del portal) entran a la app con su correo y contraseña del portal y solo ven Mantenimientos, Agenda y Equipos de su cliente. Desplegar primero las migraciones de los mantenimientos del cliente, luego el backend con estos cambios y esta pasarela. Ver [actualización 1.0.160](ACTUALIZACION-1.0.160.md).
