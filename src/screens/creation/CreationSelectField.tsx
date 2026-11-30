@@ -16,22 +16,25 @@ function Mark<T extends string>({ option }: { option: SelectOption<T> }) {
 }
 
 /** Lista desplegable: muestra lo elegido y, al tocarla, abre las opciones; elegir una la cierra. */
-export function CreationSelectField<T extends string>({ label, value, options, disabled, onChange, compact = false }: {
+export function CreationSelectField<T extends string>({ label, title, value, options, disabled, onChange, compact = false }: {
   label: string; value: T; options: SelectOption<T>[]; disabled: boolean; onChange: (value: T) => void;
+  /** Nombre completo para la lista y el lector de pantalla cuando la etiqueta visible es corta. */
+  title?: string;
   /** Versión angosta para datos secundarios (por ejemplo, la prioridad junto al tipo). */
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value);
+  const name = title ?? label.replace(/\s*\*$/, "");
   return <View style={styles.field}>
-    <Text style={styles.fieldLabel}>{label}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${current?.label ?? "Sin seleccionar"}`} accessibilityState={{ disabled }} disabled={disabled}
+    <Text style={styles.fieldLabel} numberOfLines={1}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${name}: ${current?.label ?? "Sin seleccionar"}`} accessibilityState={{ disabled }} disabled={disabled}
       onPress={() => setOpen(true)} style={({ pressed }) => [styles.trigger, compact && styles.triggerCompact, disabled && styles.disabled, pressed && styles.pressed]}>
       {current ? <Mark option={current} /> : null}
       <Text style={[styles.value, compact && styles.valueCompact, current?.icon && current.tone ? { color: current.tone, fontWeight: "700" } : null]} numberOfLines={1}>{current?.label ?? "Seleccionar"}</Text>
       <Ionicons name="chevron-down" size={compact ? 16 : 20} color={palette.textMuted} accessible={false} />
     </Pressable>
-    {open && !disabled ? <CreationModal title={label.replace(/\s*\*$/, "")} onClose={() => setOpen(false)}>
+    {open && !disabled ? <CreationModal title={name} onClose={() => setOpen(false)}>
       <View style={styles.list} accessibilityRole="radiogroup">
         {options.map((option) => {
           const selected = option.value === value;

@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { MAX_CREATION_CHECKLISTS, type CreationKind, type CreationOptions } from "../../domain/creation";
 import { Field } from "../../ui/components";
 import { palette, radius, typography } from "../../ui/theme";
@@ -41,6 +41,8 @@ interface Props {
 }
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
+/** Ancho mínimo (con letra normal) para ver el tipo completo: ícono, «Detención» y la flecha. */
+const TYPE_CELL_BASIS = 176;
 const PRIORITY_TONES = { very_high: palette.dangerSolid, high: palette.danger, medium: palette.orange, low: palette.success, very_low: palette.info };
 
 /** Fila para elegir de un catálogo: ícono, lo elegido (o qué falta elegir) y un botón para quitarlo. */
@@ -154,11 +156,13 @@ export function CreationFields({ kind, form, errors, options, disabled, editing 
   const priority = <CreationSelectField compact={kind === "maintenance"} label={kind === "work" ? "Prioridad *" : "Prioridad"} value={form.priority} disabled={disabled}
     options={(kind === "maintenance" ? options.maintenancePriorities ?? options.priorities : options.priorities).map((level) => ({ value: level, label: priorityLabels[level], tone: PRIORITY_TONES[level] }))}
     onChange={(value) => onChange("priority", value)} />;
+  const { fontScale } = useWindowDimensions();
   return <View style={styles.fields}>
     {kind === "maintenance" ? <>
-      {/* Tipo y prioridad en la misma fila: la prioridad es secundaria y ocupa poco. */}
+      {/* Tipo y prioridad en la misma fila: la prioridad es secundaria y ocupa poco. Con letra grande del teléfono
+          el tipo no cabe completo, así que la prioridad baja a la línea siguiente. */}
       <View style={styles.typeRow}>
-        <View style={styles.typeCell}><CreationSelectField label="Tipo de mantenimiento *" value={form.maintenanceType} disabled={disabled}
+        <View style={[styles.typeCell, { flexBasis: Math.round(TYPE_CELL_BASIS * Math.max(1, fontScale || 1)) }]}><CreationSelectField label="Tipo *" title="Tipo de mantenimiento" value={form.maintenanceType} disabled={disabled}
           options={options.maintenanceTypes.map((type) => ({ value: type.value, label: maintenanceLabels[type.value], ...MAINTENANCE_TYPE_STYLES[type.value], disabled: !type.enabled, hint: type.enabled ? undefined : "No disponible desde la app" }))}
           onChange={(value) => onChange("maintenanceType", value)} /></View>
         <View style={styles.priorityCell}>{priority}</View>
@@ -199,9 +203,10 @@ export function CreationFields({ kind, form, errors, options, disabled, editing 
 }
 
 const styles = StyleSheet.create({
-  typeRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
-  typeCell: { flex: 1, minWidth: 0 },
-  priorityCell: { width: 128 },
+  typeRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "flex-start" },
+  // Si caben, el tipo toma dos tercios; si la prioridad baja de línea, ocupa todo el ancho.
+  typeCell: { flexGrow: 2, flexShrink: 1, minWidth: 0 },
+  priorityCell: { flexGrow: 1, flexBasis: 128, minWidth: 0 },
   fields: { gap: 14 }, choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, reasons: { gap: 8 },
   choice: { minHeight: 48, justifyContent: "center", paddingHorizontal: 15, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   selected: { borderColor: palette.primary, backgroundColor: palette.primarySoft }, selectedText: { color: palette.primary, fontWeight: "700" },
