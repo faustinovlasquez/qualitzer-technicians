@@ -1,3 +1,7 @@
+# Avisos del gestor de notificaciones en la bandeja: gateway 1.0.57 (APK 1.0.163)
+
+La bandeja de la app muestra los avisos genéricos del gestor de notificaciones (mantenimientos y solicitudes) y, al tocarlos, abre la OT de destino si la tiene. Las apps anteriores no los reciben, y un tipo de aviso desconocido ya no rompe la bandeja. Incluye todo lo de la 1.0.56. Desplegar el backend con el gestor de notificaciones y luego esta pasarela. Sin migraciones nuevas en la pasarela. Ver [actualización 1.0.163](ACTUALIZACION-1.0.163.md).
+
 # Firma del cliente, informe PDF y versiones en la app: gateway 1.0.56 (APK 1.0.163)
 
 Al entregar un mantenimiento se puede agregar, opcional, el nombre y la firma de quien recibe por parte del cliente. La app descarga el informe PDF de la OT y suma Ajustes → Versiones con aviso de versión nueva de Google Play. Desplegar primero el backend con la firma del cliente en la entrega técnica y el PDF del mantenimiento, luego esta pasarela. Sin migraciones. Ver [actualización 1.0.163](ACTUALIZACION-1.0.163.md).

@@ -1,4 +1,4 @@
-# @qualitzer/mobile-gateway 1.0.56
+# @qualitzer/mobile-gateway 1.0.57
 
 Runtime Node reutilizable generado desde Qualitzer-Mobile. **El tarball es un artefacto generado: no editarlo ni modificar el bundle instalado.** Los cambios se realizan en las fuentes del móvil y se regenera con scripts/pack-mobile-gateway.cjs. No contiene Expo, React Native, sharp, QR, router de desarrollo, listener, secretos ni datos de sesiones.
 
@@ -7,7 +7,9 @@ Runtime Node reutilizable generado desde Qualitzer-Mobile. **El tarball es un ar
 **1.0.6 admite avisos de mantenimiento completo sin trabajo hijo.** El contrato acepta `groupType: "maintenance"` y `workId: null` exclusivamente para asignaciones, no para recordatorios de cronómetro. Conserva todas las comprobaciones de destinatario, empresa y sucursal. Requiere el backend de asignaciones completas y la APK 1.0.17 para mostrar y abrir estas órdenes. Los paquetes 1.0.5 y anteriores no se sustituyen. Sin migración nueva.
 
 ## API pública
-La entrega vigente usa 1.0.56. Se conservan sin sobrescribir todos los artefactos anteriores.
+La entrega vigente usa 1.0.57. Se conservan sin sobrescribir todos los artefactos anteriores.
+
+1.0.57 agrega el aviso genérico del gestor de notificaciones (tipo `NOTICE`, con `notice: { title, body, target? }` y como grupo solo la OT de destino). La bandeja (`GET /inbox`) solo entrega estos avisos a la app que manda la cabecera `X-Qualitzer-Notice-Kinds: NOTICE` (APK 1.0.163); a una app anterior se los omite para no invalidarle la página. Además, un tipo de aviso que la pasarela no conoce (servidor más nuevo) se omite en vez de responder 502 con toda la bandeja. CORS admite la cabecera nueva. Mantiene todo lo de la 1.0.56. Sin migraciones.
 
 1.0.56 agrega la firma opcional del cliente en la entrega técnica del mantenimiento: `POST /deliver` con `acknowledgeDelivery` acepta `receivedByName` y `clientSignature` juntos (o ninguno; si viene uno solo responde 400 `CLIENT_SIGNATURE_AND_NAME_REQUIRED`) y los envía a `/maintenances/:id/technician-delivery`. La lectura de la entrega informa `technicianClientSignatureSupported: true` para que la app muestre el recuadro. También agrega `GET /:groupId/report.pdf`: el informe PDF de una OT de la agenda de la persona (el mismo de la web, hasta 40 MB), que pide a `/maintenances/:id/pdf`. Requiere el backend con la firma del cliente en `technician-delivery` y la generación del PDF; un backend anterior rechaza la firma del cliente. Sin migraciones.
 
