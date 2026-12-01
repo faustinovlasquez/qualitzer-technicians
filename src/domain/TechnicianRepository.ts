@@ -14,6 +14,11 @@ import type { MaintenancePautaPort } from "./maintenancePauta";
 import type { MaintenanceResourcesPort } from "./maintenanceResources";
 import type { MaintenanceInfoPort } from "./maintenanceInfo";
 
+/** Qué hacer con el informe PDF de la OT: verlo, guardarlo en una carpeta del teléfono o compartirlo. */
+export type OrderPdfAction = "view" | "save" | "share";
+/** "cancelled": la persona cerró la elección de carpeta sin guardar. */
+export type OrderPdfResult = "done" | "cancelled";
+
 export interface TechnicianRepository extends Partial<OfflineSyncPort>, Partial<ChecklistAssignmentPort>, Partial<WorkActivitiesPort>, Partial<UserSignaturesPort>, Partial<OwnProfilePort>, Partial<WorkTeamPort>, Partial<MaintenancePautaPort>, Partial<MaintenanceResourcesPort>, Partial<MaintenanceInfoPort> {
   materialReceipts?: import("./materialReceipts").MaterialReceiptPort["materialReceipts"];
   confirmMaterialReceipts?: import("./materialReceipts").MaterialReceiptPort["confirmMaterialReceipts"];
@@ -139,8 +144,8 @@ export interface TechnicianRepository extends Partial<OfflineSyncPort>, Partial<
   uploadGroupFiles(scope: GroupScope, files: LocalPhoto[]): Promise<void>;
   deleteGroupFile(scope: GroupScope, fileId: string): Promise<void>;
   orderDelivery(scope: GroupScope, requireFresh?: boolean): Promise<MaintenanceDeliveryContext>;
-  /** Descarga el informe PDF de la OT y abre el menú del sistema para guardarlo o enviarlo (con conexión). */
-  downloadOrderPdf?(scope: GroupScope, name: string): Promise<void>;
+  /** Descarga el informe PDF de la OT (con conexión) y lo abre en el visor, lo guarda en una carpeta o lo comparte. */
+  downloadOrderPdf?(scope: GroupScope, name: string, action?: OrderPdfAction): Promise<OrderPdfResult>;
   startOrder(scope: GroupScope): Promise<void>;
   deliverOrder(scope: GroupScope, input: MaintenanceDeliveryInput): Promise<void>;
 }

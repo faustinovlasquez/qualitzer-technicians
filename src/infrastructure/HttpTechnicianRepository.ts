@@ -38,7 +38,7 @@ import { inspectionAnswerInputSchema, inspectionBranchInputSchema, inspectionChe
 import { workshopAreaOptionsSchema, workshopCustomerDetailSchema, workshopCustomerOptionsSchema, workshopEquipmentOptionsSchema, workshopEquipmentQuerySchema, workshopImageInputSchema,
   workshopIntakeFormSchema, workshopIntakeInputSchema, workshopIntakeResultSchema, type WorkshopEquipmentQuery, type WorkshopImageInput, type WorkshopIntakeInput } from "../domain/workshopIntake";
 import { locationAckSchema, locationBatchSchema, locationHistoryQuerySchema, locationHistorySchema, type LocationPoint } from "../domain/locationTracking";
-import type { TechnicianRepository } from "../domain/TechnicianRepository";
+import type { OrderPdfAction, TechnicianRepository } from "../domain/TechnicianRepository";
 import { appErrorBatchSchema, appErrorResultSchema, type AppError } from "../domain/diagnostics";
 import { userSignatureInputSchema, userSignatureOptionsSchema, type UserSignatureInput } from "../domain/userSignatures";
 import { ownAvatarInputSchema, ownProfileInputSchema, ownProfileSchema, type OwnAvatarInput, type OwnProfileInput } from "../domain/ownProfile";
@@ -771,15 +771,15 @@ export class HttpTechnicianRepository implements TechnicianRepository {
     return `/api/assignments/${encodeURIComponent(scope.groupId)}/${action}?${new URLSearchParams({ startDate: scope.startDate, endDate: scope.endDate, companyBranchId: String(scope.companyBranchId) })}`;
   }
   orderDelivery(scope: GroupScope) { return this.request<MaintenanceDeliveryContext>(this.orderPath(scope, "maintenance-delivery")); }
-  async downloadOrderPdf(scope: GroupScope, name: string) {
+  async downloadOrderPdf(scope: GroupScope, name: string, action: OrderPdfAction = "share") {
     const headers: Record<string, string> = {};
     if (Platform.OS === "web") headers["X-Qualitzer-Session"] = "cookie";
     else if (this.token) headers.Authorization = `Bearer ${this.token}`;
     if (this.tenant) headers["X-Qualitzer-Tenant"] = this.tenant.id;
     const safeName = `${name.replace(/[^\w.-]+/g, "-").slice(0, 80) || "orden-de-trabajo"}.pdf`;
     // Se carga solo al usarlo: el módulo para compartir archivos es nativo y no hace falta en el resto de la app.
-    const { saveAndSharePdf } = require("./zipDownload") as typeof import("./zipDownload");
-    await saveAndSharePdf(`${this.baseUrl}${this.orderPath(scope, "report.pdf")}`, headers, safeName);
+    const { handleOrderPdf } = require("./zipDownload") as typeof import("./zipDownload");
+    return handleOrderPdf(`${this.baseUrl}${this.orderPath(scope, "report.pdf")}`, headers, safeName, action);
   }
   startOrder(scope: GroupScope) { return this.request<void>(this.orderPath(scope, "start"), "POST", {}); }
   deliverOrder(scope: GroupScope, input: MaintenanceDeliveryInput) { return this.request<void>(this.orderPath(scope, "deliver"), "POST", input); }

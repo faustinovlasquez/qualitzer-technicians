@@ -1,7 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { assignmentNegotiationCode, assignmentWorkOrderCode } from "../../domain/assignmentCodes";
+import type { OrderPdfAction, OrderPdfResult } from "../../domain/TechnicianRepository";
+import { OrderPdfMenu } from "./OrderPdfMenu";
 import { isFinished, plainText, shortDate, STATUS_LABELS } from "../../domain/format";
 import { assignmentDay } from "../../domain/assignmentSchedule";
 import type { AssignmentGroup } from "../../domain/models";
@@ -15,6 +18,10 @@ export interface AssignmentOrderCardProps {
   matchingWorkCount: number;
   busy?: boolean;
   onOpenGroup: (group: AssignmentGroup, initialTab?: "works" | "files" | "comments" | "deliver") => void;
+  /** Informe PDF del mantenimiento (solo en modo en línea). Sin esta función no aparece el botón "Más". */
+  onPdf?: (group: AssignmentGroup, action: OrderPdfAction, name: string) => Promise<OrderPdfResult>;
+  /** Con conexión: sin ella el menú del PDF avisa que no se puede generar. */
+  online?: boolean;
 }
 
 /**
@@ -127,7 +134,8 @@ function HeroFact({ label, value, detail }: { label: string; value: string; deta
   </View>;
 }
 
-export function AssignmentOrderCard({ group, matchingWorkCount, busy = false, onOpenGroup }: AssignmentOrderCardProps) {
+export function AssignmentOrderCard({ group, matchingWorkCount, busy = false, onOpenGroup, onPdf, online = true }: AssignmentOrderCardProps) {
+  const [pdfMenu, setPdfMenu] = useState(false);
   const workOrderCode = assignmentWorkOrderCode(group);
   const negotiationCode = assignmentNegotiationCode(group);
   const codes = [workOrderCode ?? (group.code.trim() ? plainText(group.code) : null), negotiationCode].filter((code): code is string => Boolean(code));
@@ -153,6 +161,9 @@ export function AssignmentOrderCard({ group, matchingWorkCount, busy = false, on
   const filesTitle = direct ? "Archivos de la asignación" : maintenance ? "Archivos del mantenimiento" : "Archivos de la OT";
   const canDeliver = maintenance && group.status !== "delivered" && group.status !== "completed";
   const canComment = group.type === "external_ot";
+  // Informe PDF: solo mantenimientos que ya están en el servidor (los creados sin conexión aún no tienen informe).
+  const pdfCode = workOrderCode ?? (group.code.trim() ? plainText(group.code) : null);
+  const canPdf = maintenance && onPdf !== undefined && !group.id.startsWith("local-") && pdfCode !== null;
 
   return <Card style={styles.orderCard}>
     <View style={styles.between}>
@@ -195,11 +206,13 @@ export function AssignmentOrderCard({ group, matchingWorkCount, busy = false, on
     {matchingWorkCount !== group.works.length ? <Text style={styles.caption}>{matchingWorkCount} de {group.works.length} trabajos coinciden con la fecha y los filtros. Al abrir se muestran todos los trabajos asignados de esta orden.</Text> : null}
     <View style={styles.actionBar}>
       <Button stacked title="Detalle" accessibilityLabel={worksTitle} icon="document-text-outline" variant="secondary" iconColor={palette.info} disabled={busy} onPress={() => onOpenGroup(group, "works")} style={[styles.cell, styles.cellPrimary]} textStyle={styles.cellPrimaryText} />
-      <Button stacked title="Archivos" accessibilityLabel={filesTitle} icon="folder-open-outline" variant="secondary" iconColor={palette.textSecondary} disabled={busy} onPress={() => onOpenGroup(group, "files")} style={[styles.cell, !canDeliver && !canComment && styles.cellLast]} textStyle={styles.cellText} />
+      <Button stacked title="Archivos" accessibilityLabel={filesTitle} icon="folder-open-outline" variant="secondary" iconColor={palette.textSecondary} disabled={busy} onPress={() => onOpenGroup(group, "files")} style={[styles.cell, !canDeliver && !canComment && !canPdf && styles.cellLast]} textStyle={styles.cellText} />
       {/* Comentarios generales de la OT (los comerciales quedan en la web). */}
-      {canComment ? <Button stacked title="Comentarios" accessibilityLabel="Comentarios de la OT" icon="chatbubbles-outline" variant="secondary" iconColor={palette.textSecondary} disabled={busy} onPress={() => onOpenGroup(group, "comments")} style={[styles.cell, !canDeliver && styles.cellLast]} textStyle={styles.cellText} /> : null}
-      {canDeliver ? <Button stacked title="Entregar OT" accessibilityLabel="Entregar OT" icon="checkmark-circle-outline" variant="secondary" iconColor={palette.orange} disabled={busy} onPress={() => onOpenGroup(group, "deliver")} style={[styles.cell, styles.cellLast, styles.cellDeliver]} textStyle={styles.cellDeliverText} /> : null}
+      {canComment ? <Button stacked title="Comentarios" accessibilityLabel="Comentarios de la OT" icon="chatbubbles-outline" variant="secondary" iconColor={palette.textSecondary} disabled={busy} onPress={() => onOpenGroup(group, "comments")} style={[styles.cell, !canDeliver && !canPdf && styles.cellLast]} textStyle={styles.cellText} /> : null}
+      {canDeliver ? <Button stacked title="Entregar OT" accessibilityLabel="Entregar OT" icon="checkmark-circle-outline" variant="secondary" iconColor={palette.orange} disabled={busy} onPress={() => onOpenGroup(group, "deliver")} style={[styles.cell, !canPdf && styles.cellLast, styles.cellDeliver]} textStyle={styles.cellDeliverText} /> : null}
+      {canPdf ? <Button stacked title="Más" accessibilityLabel="Más opciones: informe PDF" icon="ellipsis-horizontal" variant="secondary" iconColor={palette.textSecondary} disabled={busy} onPress={() => setPdfMenu(true)} style={[styles.cell, styles.cellLast, styles.cellMore]} textStyle={styles.cellText} /> : null}
     </View>
+    {pdfMenu && canPdf ? <OrderPdfMenu code={pdfCode} online={online} onAction={(action) => onPdf(group, action, pdfCode)} onClose={() => setPdfMenu(false)} /> : null}
   </Card>;
 }
 
@@ -260,4 +273,5 @@ const styles = StyleSheet.create({
   cellDeliver: { backgroundColor: palette.orangeSoft },
   cellDeliverText: { color: palette.orange },
   cellText: { color: palette.textSecondary },
+  cellMore: { flex: 0, width: 64 },
 });

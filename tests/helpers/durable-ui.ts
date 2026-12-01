@@ -80,6 +80,7 @@ export function uiModule<T>(relative: string, hooks: UiHooks, overrides: { [name
     if (id.endsWith("/creation/CreationQuickMenu")) return { CreationQuickMenu: "CreationQuickMenu", CreationFloatingButton: "CreationFloatingButton" };
     if (id.endsWith("/location/EquipmentLocationPanel")) return { EquipmentLocationPanel: "EquipmentLocationPanel" };
     if (id.endsWith("/orders/OrderQuickSheet")) return { OrderQuickSheet: "OrderQuickSheet" };
+    if (id.endsWith("/OrderPdfMenu")) return { OrderPdfMenu: "OrderPdfMenu" };
     if (id.endsWith("/DetailUi")) return { Notice: "Notice", AttachmentList: "AttachmentList" };
     if (id.endsWith("/DeliverySuccess")) return { DeliverySuccess: "DeliverySuccess" };
     if (id.endsWith("/WorkActivities")) return { WorkActivities: "WorkActivities" };

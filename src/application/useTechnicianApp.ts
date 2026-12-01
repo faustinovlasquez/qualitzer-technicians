@@ -2,7 +2,7 @@ import { isCustomerAccount } from "../domain/customerAccount";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
-import type { TechnicianRepository } from "../domain/TechnicianRepository";
+import type { OrderPdfAction, OrderPdfResult, TechnicianRepository } from "../domain/TechnicianRepository";
 import { ownSignatureOptions, userSignaturesPort, type UserSignatureAccess, type UserSignatureOptions, type UserSignaturesPort } from "../domain/userSignatures";
 import { ownProfileFor, ownProfilePort, type OwnProfile, type OwnProfileAccess, type OwnProfilePort } from "../domain/ownProfile";
 
@@ -1860,11 +1860,26 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
       ...(creation?.kind === "create" ? { draftGroupId: creation.localGroupId, draftWorkId: creation.localWorkId } : {}) };
   }
 
+  /** Día con el que se consulta una orden (el de su primer trabajo, o su fecha si cae en el rango visible). */
+  function groupQueryDate(canonical: AssignmentGroup): string {
+    const scheduledDate = assignmentDay(canonical.scheduledDate);
+    return canonical.works[0] ? workQueryRange(canonical.works[0]).startDate : scheduledDate && scheduledDate >= range.startDate && scheduledDate <= range.endDate ? scheduledDate : range.startDate;
+  }
+
+  /** Informe PDF desde la tarjeta de Mi jornada, sin abrir la orden (solo con conexión). `name`: código de la OT. */
+  async function downloadGroupPdf(group: AssignmentGroup, action: OrderPdfAction, name: string): Promise<OrderPdfResult> {
+    const repo = repository.current;
+    if (!currentContext() || !session?.branchId || !repo) throw new Error("La sesión no está disponible.");
+    if (!repo.downloadOrderPdf) throw new Error("Esta versión no permite descargar el PDF.");
+    const canonical = canonicalGroup(group);
+    const value: GroupScope = { ...dailyRange(groupQueryDate(canonical)), groupId: canonical.id, companyBranchId: session.branchId };
+    return repo.downloadOrderPdf(value, name, action);
+  }
+
   function openGroup(group: AssignmentGroup, initialTab: "works" | "files" | "comments" | "deliver" = "works"): void {
     if (!currentContext() || actionLock.current || selected || selectedOrder || selectedCreationKind || (tab !== "today" && tab !== "agenda")) return;
     const canonical = canonicalGroup(group);
-    const scheduledDate = assignmentDay(canonical.scheduledDate);
-    const queryDate = canonical.works[0] ? workQueryRange(canonical.works[0]).startDate : scheduledDate && scheduledDate >= range.startDate && scheduledDate <= range.endDate ? scheduledDate : range.startDate;
+    const queryDate = groupQueryDate(canonical);
     const next: SelectedOrder = { id: canonical.id, initialTab: initialTab === "files" || initialTab === "comments" ? initialTab : "works", queryDate, deliveryIntent: initialTab === "deliver" ? "deliver" : undefined };
     state.current = { ...state.current, selected: null, selectedOrder: next };
     setSelected(null); setSelectedOrder(next); setError(null);
@@ -2201,11 +2216,12 @@ export function useTechnicianApp(access?: { allowed: boolean; isAllowed(): boole
     uploadGroupFiles: (files: LocalPhoto[]) => performMutationGroup((repo, value) => repo.uploadGroupFiles(value, files), "FILE_UPLOADED"),
     deleteGroupFile: (fileId: string) => performMutationGroup((repo, value) => repo.deleteGroupFile(value, requireFileId(fileId)), "FILE_DELETED"),
     loadOrderDelivery: () => readGroup((repo, value) => repo.orderDelivery(value, true)),
-    /** Informe PDF de la OT (con conexión): se descarga y se abre el menú del sistema para verlo o enviarlo. */
-    downloadOrderPdf: (name: string) => readGroup(async (repo, value) => {
+    /** Informe PDF de la OT abierta (con conexión): verlo, guardarlo en una carpeta o compartirlo. */
+    downloadOrderPdf: (name: string, action: OrderPdfAction) => readGroup(async (repo, value) => {
       if (!repo.downloadOrderPdf) throw new Error("Esta versión no permite descargar el PDF.");
-      await repo.downloadOrderPdf(value, name);
+      return repo.downloadOrderPdf(value, name, action);
     }),
+    downloadGroupPdf,
     startOrder: () => performMutation(groupScope(), (repo, value) => repo.startOrder(value), true, "ORDER_STARTED"),
     deliverOrder: (input: MaintenanceDeliveryInput) => performMutation(groupScope(), (repo, value) => repo.deliverOrder(value, input), true, "ORDER_DELIVERED"),
     report: (note: string) => mutation((repo, value) => repo.report(value, note), undefined, true, "REPORT_SAVED"),

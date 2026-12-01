@@ -25,6 +25,8 @@ import { FileWorkspace } from "./workDetail/FileWorkspace";
 import { FileDrive } from "../files/FileDrive";
 import { driveApi, type FileDrivePort } from "../domain/fileDrive";
 import { OrderLifecyclePanel } from "./orders/OrderLifecyclePanel";
+import { OrderPdfMenu } from "./orders/OrderPdfMenu";
+import type { OrderPdfAction, OrderPdfResult } from "../domain/TechnicianRepository";
 import { OfflineOrderLifecyclePanel } from "./offline/OfflineOrderLifecyclePanel";
 import { offlineAttachment, operationsForWork, type PendingDocument } from "./offline/offlineUi";
 import type { MaintenanceDeliveryContext, MaintenanceDeliveryInput } from "../domain/orderLifecycle";
@@ -65,7 +67,7 @@ export interface OrderDetailScreenProps {
   signatureAccess?: UserSignatureAccess;
   onLoadDelivery: () => Promise<MaintenanceDeliveryContext>;
   /** Informe PDF de la OT (mantenimientos, con conexión). Para el cliente, el servidor entrega su versión. */
-  onDownloadPdf?: (name: string) => Promise<void>;
+  onDownloadPdf?: (name: string, action: OrderPdfAction) => Promise<OrderPdfResult>;
   onStart: () => Promise<void>;
   onDeliver: (input: MaintenanceDeliveryInput) => Promise<void>;
   storageKey: string;
@@ -179,12 +181,12 @@ function OrderDetailContent(props: OrderDetailScreenProps) {
 
   // Informe PDF de la OT: solo mantenimientos ya en el servidor y con conexión.
   const pdfAvailable = props.onDownloadPdf !== undefined && group.type === "internal_maintenance" && !localGroup && online && mode === "live";
-  function downloadPdf(): void {
-    const download = props.onDownloadPdf;
-    if (!download || actionRef.current !== null || busyRef.current || leaving.current) return;
-    void runOperation("pdf", () => download(workOrderCode ?? plainText(group.code))).catch((error: unknown) => {
-      if (mounted.current) setOperationError(`No se pudo descargar el PDF. ${errorMessage(error)}`);
-    });
+  const [pdfMenu, setPdfMenu] = useState(false);
+  const pdfCode = workOrderCode ?? (plainText(group.code) || "orden-de-trabajo");
+  // Abre el menú del informe (ver, descargar o compartir); el mismo de la tarjeta de Mi jornada.
+  function openPdfMenu(): void {
+    if (!props.onDownloadPdf || actionRef.current !== null || busyRef.current || leaving.current) return;
+    setPdfMenu(true);
   }
 
   function goBack(): void {
@@ -270,8 +272,7 @@ function OrderDetailContent(props: OrderDetailScreenProps) {
           <Text numberOfLines={1} style={styles.headerStatus}>{STATUS_LABELS[group.status]}</Text>
         </ScrollView>
       </View>
-      {pdfAvailable ? <IconButton name={action === "pdf" ? "hourglass-outline" : "document-text-outline"}
-        label={action === "pdf" ? "Generando el PDF de la orden" : "Descargar PDF de la orden"} disabled={locked} onPress={downloadPdf} /> : null}
+      {pdfAvailable ? <IconButton name="document-text-outline" label="Informe PDF de la orden" disabled={locked} onPress={openPdfMenu} /> : null}
       <IconButton name="home-outline" label="Ir a mi jornada" disabled={locked} onPress={() => leaveDetails(true)} />
       <IconButton name="refresh-outline" label="Actualizar orden y trabajos" disabled={locked} onPress={refresh} />
       </View>
@@ -389,6 +390,7 @@ function OrderDetailContent(props: OrderDetailScreenProps) {
     {deleting && deletion ? <DeleteRecordDialog port={deletion.port} scope={deletion.scope} kind={group.type === "internal_maintenance" ? "maintenance" : "order"} name={plainText(group.title)}
       pendingCount={pendingRecordChanges(props.offline?.operations, group.id)}
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); props.onDeleted?.(); }} /> : null}
+    {pdfMenu && props.onDownloadPdf ? <OrderPdfMenu code={pdfCode} online={online} onAction={(pdfAction) => props.onDownloadPdf!(pdfCode, pdfAction)} onClose={() => setPdfMenu(false)} /> : null}
   </SafeAreaView>;
 }
 

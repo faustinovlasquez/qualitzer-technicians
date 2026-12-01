@@ -10,6 +10,7 @@ import type { OfflineSnapshot } from "../domain/offline";
 import { Badge, Button, Card, EmptyState, IconButton, SectionTitle, type IconName } from "../ui/components";
 import { palette, radius, theme, typography } from "../ui/theme";
 import { AssignmentOrderCard } from "./orders/AssignmentOrderCard";
+import type { OrderPdfAction, OrderPdfResult } from "../domain/TechnicianRepository";
 import { OrderQuickSheet, type OrderQuickKind } from "./orders/OrderQuickSheet";
 import { pendingRecordChanges } from "../domain/deletion";
 import type { FileDrivePort } from "../domain/fileDrive";
@@ -49,6 +50,8 @@ export interface DashboardScreenProps {
   /** Con conexión, Archivos y Comentarios de la tarjeta de una OT se abren en una ventana sin entrar al detalle. */
   drivePort?: FileDrivePort | null;
   threadPort?: ThreadPort | null;
+  /** Informe PDF del mantenimiento desde el botón "Más" de su tarjeta (solo en modo en línea). */
+  onGroupPdf?: (group: AssignmentGroup, action: OrderPdfAction, name: string) => Promise<OrderPdfResult>;
 }
 
 type StatusFilter = "all" | "pending" | "in_progress" | "completed" | "delivered";
@@ -134,7 +137,8 @@ function Kpi({ title, value, note, icon, tone, inline = false }: { title: string
   );
 }
 
-export function DashboardScreen({ data, user, range, loading, pendingDates, error, onRefresh, onRangeChange, onOpenWork, onOpenGroup, onWorkStatus, busy = false, offline, companyBranchId, focusDate, onFocusDate, view, searchOpen = false, query: externalQuery, onQueryChange, onScrolledChange, drivePort, threadPort }: DashboardScreenProps) {
+export function DashboardScreen({ data, user, range, loading, pendingDates, error, onRefresh, onRangeChange, onOpenWork, onOpenGroup, onWorkStatus, busy = false, offline, companyBranchId, focusDate, onFocusDate, view, searchOpen = false, query: externalQuery, onQueryChange, onScrolledChange, drivePort, threadPort, onGroupPdf }: DashboardScreenProps) {
+  const connected = offline === undefined || (offline !== null && offline.online && !offline.authBlocked);
   const [quick, setQuick] = useState<{ group: AssignmentGroup; work?: AssignmentWork; kind: OrderQuickKind } | null>(null);
   // Mientras se recupera el estado local (offline null) no se sabe si hay conexión: se usa el detalle de siempre.
   const quickAvailable = Boolean(drivePort && threadPort) && companyBranchId !== undefined && (offline === undefined || (offline !== null && offline.online && !offline.authBlocked));
@@ -540,7 +544,7 @@ export function DashboardScreen({ data, user, range, loading, pendingDates, erro
       ) : null}
 
       {hasData && visibleCount > 0 ? listView !== "works" ? <View style={styles.section}>
-        {visibleOrders.map((group) => <AssignmentOrderCard key={groupKey(group)} group={group} matchingWorkCount={group.works.length} busy={busy} onOpenGroup={openGroupFromCard} />)}
+        {visibleOrders.map((group) => <AssignmentOrderCard key={groupKey(group)} group={group} matchingWorkCount={group.works.length} busy={busy} onOpenGroup={openGroupFromCard} onPdf={onGroupPdf} online={connected} />)}
       </View> : sections.map((section) => (
         <View key={section.key} style={styles.section}>
           {section.date !== null ? (
