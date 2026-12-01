@@ -5,8 +5,10 @@ Mantiene todo lo de la [1.0.162](ACTUALIZACION-1.0.162.md) y agrega:
 - **Firma del cliente al entregar un mantenimiento.** Debajo de la firma del técnico hay un recuadro opcional con el nombre de
   quien recibe y su firma. Van juntos: si se llena uno solo, la app avisa. Se guarda como firma del cliente (igual que la
   entrega desde la web). La app solo muestra el recuadro con la pasarela 1.0.56 o posterior.
-- **Informe PDF de la OT.** Se descarga desde el detalle de la orden (el mismo informe de la web; a una cuenta del cliente,
-  sin costos ni notas internas).
+- **Informe PDF de la OT.** El botón "Más" al final de la tarjeta del mantenimiento (Mi jornada) y el ícono del detalle abren
+  un menú con "Ver PDF" (visor del teléfono), "Descargar PDF" (elige la carpeta, por ejemplo Descargas) y "Compartir PDF".
+  Es el mismo informe de la web; a una cuenta del cliente, sin costos ni notas internas. Necesita conexión. Usa
+  `expo-intent-launcher` (módulo nativo nuevo).
 - **Ajustes → Versiones.** Versión instalada, botón "Buscar actualizaciones" (Google Play y ajustes por internet) e
   historial de novedades.
 - **Aviso de versión nueva.** Al iniciar sesión, si Google Play tiene una versión más nueva, aparece "Hay una versión nueva"
@@ -28,7 +30,7 @@ Con la pasarela 1.0.55 la app funciona igual, pero sin el recuadro de la firma d
 
 <es-419>
 Al entregar un mantenimiento, el cliente puede firmar junto con el técnico.
-Descarga el informe PDF de la orden de trabajo.
+Ve, descarga o comparte el informe PDF de la orden de trabajo desde el botón Más de la tarjeta del mantenimiento.
 Los avisos de mantenimientos y solicitudes llegan a tus notificaciones.
 Nueva sección Versiones en Ajustes y aviso cuando hay una versión nueva para actualizar desde la app.
 </es-419>

@@ -13,7 +13,7 @@ export interface AppVersionEntry {
 export const VERSION_HISTORY: readonly AppVersionEntry[] = [
   { version: "1.0.163", date: "2026-11-30", notes: [
     "Al entregar un mantenimiento, el cliente puede firmar junto con el técnico.",
-    "Descarga el informe PDF de la orden de trabajo.",
+    "Ve, descarga o comparte el informe PDF de la orden de trabajo desde el botón Más de la tarjeta del mantenimiento.",
     "Los avisos de mantenimientos y solicitudes llegan a tus notificaciones.",
     "Nueva sección Versiones en Ajustes y aviso cuando hay una versión nueva para actualizar desde la app.",
   ] },
