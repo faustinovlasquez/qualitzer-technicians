@@ -15,6 +15,7 @@ import { resourceCacheKey } from "../cacheSchemas";
 import { OFFLINE_LIMITS } from "../contracts";
 import type { WorkActivitiesPort } from "../../domain/workActivities";
 import { AssignmentsUnchangedError } from "../../domain/assignmentRead";
+import { mergeDailyAssignments } from "../../domain/assignmentSchedule";
 
 const scope: WorkScope = { groupId: "direct-80", workId: "80", companyBranchId: 1, startDate: "2026-09-08", endDate: "2026-09-08" };
 const draftPhoto: LocalPhoto = { id: "persisted-draft-photo", uri: "source:photo", name: "proof.png", mimeType: "image/png", size: 10 };
@@ -1075,4 +1076,46 @@ test("completion waits for activities retaining the original local work identity
   const completion = (await current.store.read("a")).operations.find(operation => operation.kind === "completion");
   assert.ok(completion?.kind === "completion");
   assert.ok(completion.prerequisiteIds.includes(uuid(82)));
+});
+
+/** Jornada de un día con la pauta de un trabajo repetida hasta pesar cerca de `bytes` (como la arma la consulta real de la app). */
+function heavyDay(bytes: number): Assignments {
+  const data = assignmentsWithStep();
+  const work = data.groups[0]!.works[0]!;
+  const step = { ...work.checklists[0]!.steps[0]!, description: "x".repeat(1000) };
+  work.checklists[0]!.steps = Array.from({ length: Math.ceil(bytes / JSON.stringify(step).length) }, (_, index) => ({ ...step, stepId: index + 1 }));
+  return data;
+}
+
+test("a heavy day is saved once per work and gives the same agenda online and from the local copy", async () => {
+  const current = repositoryFixture();
+  const day = heavyDay(3 * 1024 * 1024);
+  const merged = mergeDailyAssignments([{ date: "2026-09-08", data: day }], "2026-09-08");
+  assert.ok(JSON.stringify(merged).length * 2 > OFFLINE_LIMITS.cacheBytes, "la copia con repeticiones no cabía");
+  current.remote.assignments = async () => structuredClone(merged);
+  const range = { startDate: "2026-09-08", endDate: "2026-09-08" };
+  const online = await current.repository.assignments(range, 1);
+  const entry = (await current.store.read("a")).cache.find((item) => item.key === "assignments:2026-09-08");
+  assert.ok(entry && entry.json.length < JSON.stringify(day).length * 1.1);
+  const expected = mergeDailyAssignments([{ date: "2026-09-08", data: merged }], "2026-09-08");
+  assert.deepEqual(online.groups[0]!.works[0]!.schedules?.map((item) => item.queryDates), expected.groups[0]!.works[0]!.schedules?.map((item) => item.queryDates));
+  assert.deepEqual(online.summary, expected.summary);
+  current.connect(false);
+  const offline = await current.repository.assignments(range, 1);
+  assert.deepEqual(offline.groups[0]!.works[0]!.checklists, online.groups[0]!.works[0]!.checklists);
+  assert.deepEqual(offline.summary, online.summary);
+});
+
+test("a day too big for the local copy is still shown and keeps the previous copy", async () => {
+  const current = repositoryFixture();
+  const small = assignmentsWithStep();
+  current.remote.assignments = async () => structuredClone(small);
+  const range = { startDate: "2026-09-08", endDate: "2026-09-08" };
+  await current.repository.assignments(range, 1);
+  const before = (await current.store.read("a")).cache.find((item) => item.key === "assignments:2026-09-08")?.json;
+  const huge = { ...heavyDay(9 * 1024 * 1024), generatedAt: "2026-09-08T01:00:00Z" };
+  current.remote.assignments = async () => structuredClone(huge);
+  const shown = await current.repository.assignments(range, 1);
+  assert.equal(shown.groups[0]!.works[0]!.checklists[0]!.steps.length, huge.groups[0]!.works[0]!.checklists[0]!.steps.length);
+  assert.equal((await current.store.read("a")).cache.find((item) => item.key === "assignments:2026-09-08")?.json, before);
 });

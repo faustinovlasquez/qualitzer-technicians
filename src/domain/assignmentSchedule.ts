@@ -128,6 +128,17 @@ export function mergeDailyAssignments(snapshots: readonly DailyAssignmentSnapsho
   };
 }
 
+/**
+ * Quita de cada trabajo las copias de sí mismo que agrega `mergeDailyAssignments`: al unir los días se vuelven a armar.
+ * Guardadas en el teléfono triplicaban el peso de la agenda de un día y la hacían pasar el límite de la copia local.
+ */
+export function withoutScheduleCopies<T extends Assignments>(data: T): T {
+  return { ...data, groups: data.groups.map((group) => ({ ...group, works: group.works.map((work) => {
+    const { schedules: _schedules, ...single } = work as ScheduledAssignmentWork;
+    return single;
+  }) })) };
+}
+
 export function assignmentWorkForDay(work: ScheduledAssignmentWork, day: string): ScheduledAssignmentWork {
   const snapshot = work.schedules?.find((item) => assignmentDay(item.work.scheduledDate) === day)
     ?? work.schedules?.find((item) => item.queryDates.includes(day) && assignmentDay(item.work.scheduledDate) < day && !isFinished(item.work));

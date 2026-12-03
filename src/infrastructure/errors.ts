@@ -39,6 +39,7 @@ const messages: { [code: string]: string } = {
   INVALID_TRANSITION: "El estado cambió. Actualiza la ficha antes de continuar.",
   OFFLINE_TIMER_INVALID_TRANSITION: "Ese trabajo no está en curso en tu jornada, así que no hay un cronómetro que pausar. Actualiza la jornada.",
   OFFLINE_WORK_NOT_EXECUTABLE: "Ese trabajo ya está terminado o entregado y no admite cambios.",
+  OFFLINE_CACHE_ENTRY_TOO_LARGE: "Esta información es demasiado grande para guardarla en el teléfono. Avisa a tu administrador.",
   OFFLINE_TIMER_CLOCK_CHANGED: "La hora del teléfono cambió. Revisa la fecha y hora del teléfono y vuelve a intentarlo.",
 };
 export function errorText(error: unknown): string {

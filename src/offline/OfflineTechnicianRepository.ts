@@ -7,7 +7,7 @@ import type { Assignments, Attachment, CommentPage, DateRange, GroupScope, Local
 import { creationInputSchema, creationOptionsQuerySchema, creationOptionsSchema, type CreationInput, type CreationOptions, type CreationOptionsQuery, type CreationResult } from "../domain/creation";
 import { OfflineQueuedError, OfflineUnavailableError, type OfflineAttachment, type OfflineController, type OfflineFile, type OfflineOperation, type OfflineOperationBase, type OfflinePreparationOptions, type OfflineScope } from "../domain/offline";
 import { answerFromStep } from "../domain/format";
-import { assignmentDays, dailyRange, mergeDailyAssignments } from "../domain/assignmentSchedule";
+import { assignmentDays, dailyRange, mergeDailyAssignments, withoutScheduleCopies } from "../domain/assignmentSchedule";
 import { ApiError, NetworkError } from "../infrastructure/errors";
 import { OFFLINE_LIMITS, type CacheEntry, type EngineDependencies } from "./contracts";
 import { OfflineEngine, canUseCache, findDraftDocument, resolveScope, sameOfflineUser } from "./engine";
@@ -262,7 +262,12 @@ export class OfflineTechnicianRepository implements TechnicianRepository, Offlin
         } catch {}
       }
       const fetchedAt = now();
-      putCache(state, { key, json: JSON.stringify(incoming), fetchedAt, ...(requestedAt === undefined ? {} : { requestedAt }), timerReadOperationIds, coverage: { date, branchId, fetchedAt } });
+      try {
+        putCache(state, { key, json: JSON.stringify(incoming), fetchedAt, ...(requestedAt === undefined ? {} : { requestedAt }), timerReadOperationIds, coverage: { date, branchId, fetchedAt } });
+      } catch (error) {
+        // Una jornada que no cabe en la copia local se muestra igual: solo ese día queda sin copia nueva para usar sin conexión.
+        if (!(error instanceof OfflineUnavailableError) || error.code !== "OFFLINE_CACHE_ENTRY_TOO_LARGE") throw error;
+      }
       state.revokedResources = state.revokedResources.filter((entry) => entry.key !== key);
     });
     batch.check();
@@ -353,7 +358,7 @@ export class OfflineTechnicianRepository implements TechnicianRepository, Offlin
             batch.check();
             if (!cachedAssignmentsSchema.safeParse(value).success) throw new ApiError(502, "UPSTREAM_INVALID_RESPONSE", "La API devolvió un formato inesperado.");
             if (value.technician.id !== this.session.user.workerId) throw new ApiError(401, "OFFLINE_WORKER_CHANGED", "La identidad cambió.");
-            return value;
+            return withoutScheduleCopies(value);
           }, (json, entry) => {
             const value = cachedAssignmentsSchema.parse(JSON.parse(json));
             if (value.technician.id !== this.session.user.workerId) throw new OfflineUnavailableError("OFFLINE_CACHE_IDENTITY_MISMATCH");
